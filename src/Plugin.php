@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ChickCRM;
+
+use ChickCRM\Admin\AppPage;
+use ChickCRM\Auth\Roles;
+use ChickCRM\Database\Migrator;
+use ChickCRM\Rest\ClientsController;
+use ChickCRM\Security\Hardening;
+
+/**
+ * Wires the modules together. Each module registers its own hooks.
+ */
+final class Plugin
+{
+    private static ?Plugin $instance = null;
+
+    public static function instance(): self
+    {
+        return self::$instance ??= new self();
+    }
+
+    public function boot(): void
+    {
+        // Run pending migrations after a plugin update without needing re-activation.
+        if (get_option(Migrator::OPTION_VERSION) !== Migrator::latestVersion()) {
+            (new Migrator())->migrate();
+        }
+
+        (new Hardening())->register();
+        (new AppPage())->register();
+
+        add_action('rest_api_init', static function (): void {
+            (new ClientsController())->registerRoutes();
+        });
+    }
+
+    public static function activate(): void
+    {
+        (new Migrator())->migrate();
+        Roles::install();
+        AppPage::addRewriteRules();
+        flush_rewrite_rules();
+    }
+
+    public static function deactivate(): void
+    {
+        // Data and roles are kept on deactivation. Removal is a separate, explicit workflow.
+        flush_rewrite_rules();
+    }
+}

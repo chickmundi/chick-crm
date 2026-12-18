@@ -1,0 +1,63 @@
+import { createRoot } from 'react-dom/client';
+import { CommandPalette } from './CommandPalette';
+import { can, config } from './config';
+import { NAV } from './nav';
+import { navigate, usePath } from './router';
+import { Clients } from './screens/Clients';
+import './styles.css';
+
+function App() {
+  const path = usePath();
+  const section = NAV.find((n) => (n.path === '/' ? path === '/' : path.startsWith(n.path)));
+
+  return (
+    <div className="ccrm-shell">
+      <aside className="ccrm-sidebar">
+        <div className="ccrm-brand">Chick CRM</div>
+        <nav>
+          {NAV.filter((n) => can(n.capability)).map((n) => (
+            <a
+              key={n.path}
+              href={`/app${n.path}`}
+              className={section?.path === n.path ? 'is-active' : ''}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(n.path);
+              }}
+            >
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <div className="ccrm-sidebar__footer">
+          <span className="ccrm-muted">⌘K to jump</span>
+          <span>{config.user.name}</span>
+          <a href={config.logoutUrl}>Log out</a>
+        </div>
+      </aside>
+      <main className="ccrm-main">
+        {section?.path === '/clients' && can('ccrm_clients_read') ? (
+          <Clients />
+        ) : section && can(section.capability) ? (
+          <section className="ccrm-screen">
+            <h1>{section.label}</h1>
+            <div className="ccrm-empty">
+              <p>This module is planned for phase {section.phase} of the roadmap.</p>
+            </div>
+          </section>
+        ) : (
+          <section className="ccrm-screen">
+            <h1>Not found</h1>
+            <p className="ccrm-muted">This page does not exist or you do not have access to it.</p>
+          </section>
+        )}
+      </main>
+      <CommandPalette />
+    </div>
+  );
+}
+
+const root = document.getElementById('ccrm-root');
+if (root) {
+  createRoot(root).render(<App />);
+}
