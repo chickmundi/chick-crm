@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { ApiError, getPage, send } from '../api';
 import { can } from '../config';
+import { navigate } from '../router';
 import { Client, CURRENCIES, LIFECYCLE_STAGES, stageLabel } from '../types';
 
 export function Clients() {
@@ -10,7 +11,6 @@ export function Clients() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     const params = new URLSearchParams({ search, per_page: '50' });
@@ -25,7 +25,7 @@ export function Clients() {
         .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load clients.'));
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [search, stage, reload]);
+  }, [search, stage]);
 
   return (
     <section className="ccrm-screen">
@@ -57,10 +57,7 @@ export function Clients() {
       {showForm && (
         <NewClientForm
           onCancel={() => setShowForm(false)}
-          onCreated={() => {
-            setShowForm(false);
-            setReload((n) => n + 1);
-          }}
+          onCreated={(id) => navigate(`/clients/${id}`)}
         />
       )}
 
@@ -86,10 +83,14 @@ export function Clients() {
             </thead>
             <tbody>
               {clients.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.display_name}</td>
+                <tr key={c.id} className="ccrm-row-link" onClick={() => navigate(`/clients/${c.id}`)}>
+                  <td>
+                    <a href={`/app/clients/${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`/clients/${c.id}`); }}>
+                      {c.display_name}
+                    </a>
+                  </td>
                   <td><span className={`ccrm-stage ccrm-stage--${c.lifecycle_stage}`}>{stageLabel(c.lifecycle_stage)}</span></td>
-                  <td>{c.website_url ? <a href={c.website_url} target="_blank" rel="noopener noreferrer">{hostOf(c.website_url)}</a> : '—'}</td>
+                  <td>{c.website_url ? <a href={c.website_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>{hostOf(c.website_url)}</a> : '—'}</td>
                   <td>{c.email ?? '—'}</td>
                   <td>{[c.city, c.region, c.country].filter(Boolean).join(', ') || '—'}</td>
                   <td>{c.default_currency}</td>
@@ -104,7 +105,7 @@ export function Clients() {
   );
 }
 
-function NewClientForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: () => void }) {
+function NewClientForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id: string) => void }) {
   const [fields, setFields] = useState({
     display_name: '',
     website_url: '',
@@ -130,8 +131,8 @@ function NewClientForm({ onCancel, onCreated }: { onCancel: () => void; onCreate
     // Send only the fields that were filled in.
     const body = Object.fromEntries(Object.entries(fields).filter(([, v]) => v.trim() !== ''));
     try {
-      await send('POST', 'clients', body);
-      onCreated();
+      const created = await send<Client>('POST', 'clients', body);
+      onCreated(created.id);
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors(err.fields);

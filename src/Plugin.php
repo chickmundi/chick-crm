@@ -7,7 +7,10 @@ namespace ChickCRM;
 use ChickCRM\Admin\AppPage;
 use ChickCRM\Auth\Roles;
 use ChickCRM\Database\Migrator;
+use ChickCRM\Rest\ActivitiesController;
 use ChickCRM\Rest\ClientsController;
+use ChickCRM\Rest\ContactsController;
+use ChickCRM\Rest\DealsController;
 use ChickCRM\Security\Hardening;
 
 /**
@@ -34,6 +37,9 @@ final class Plugin
 
         add_action('rest_api_init', static function (): void {
             (new ClientsController())->registerRoutes();
+            (new ContactsController())->registerRoutes();
+            (new DealsController())->registerRoutes();
+            (new ActivitiesController())->registerRoutes();
         });
     }
 

@@ -6,6 +6,8 @@ namespace ChickCRM\Database;
 
 use ChickCRM\Database\Migrations\Migration;
 use ChickCRM\Database\Migrations\M0001Core;
+use ChickCRM\Database\Migrations\M0002Deals;
+use ChickCRM\Database\Migrations\SeedsData;
 
 /**
  * Runs schema migrations in order and records the applied version.
@@ -20,6 +22,7 @@ final class Migrator
     {
         return [
             M0001Core::class,
+            M0002Deals::class,
         ];
     }
 
@@ -43,8 +46,12 @@ final class Migrator
             if (strcmp($class::VERSION, $current) <= 0) {
                 continue;
             }
-            foreach ((new $class())->statements($prefix, $charset) as $sql) {
+            $migration = new $class();
+            foreach ($migration->statements($prefix, $charset) as $sql) {
                 dbDelta($sql);
+            }
+            if ($migration instanceof SeedsData) {
+                $migration->seed($wpdb, $prefix);
             }
             update_option(self::OPTION_VERSION, $class::VERSION, false);
             $current = $class::VERSION;

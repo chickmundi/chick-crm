@@ -8,7 +8,7 @@ use ChickCRM\Auth\Capabilities;
 use ChickCRM\Clients\ClientRepository;
 use ChickCRM\Clients\ClientService;
 use ChickCRM\Clients\ClientValidator;
-use ChickCRM\Clients\NotFoundException;
+use ChickCRM\Core\NotFoundException;
 use ChickCRM\Core\Uuid;
 use ChickCRM\Core\ValidationException;
 use WP_Error;

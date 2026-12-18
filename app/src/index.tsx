@@ -3,11 +3,14 @@ import { CommandPalette } from './CommandPalette';
 import { can, config } from './config';
 import { NAV } from './nav';
 import { navigate, usePath } from './router';
+import { ClientDetail } from './screens/ClientDetail';
 import { Clients } from './screens/Clients';
+import { Deals } from './screens/Deals';
 import './styles.css';
 
 function App() {
   const path = usePath();
+  const clientId = /^\/clients\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const section = NAV.find((n) => (n.path === '/' ? path === '/' : path.startsWith(n.path)));
 
   return (
@@ -37,7 +40,9 @@ function App() {
       </aside>
       <main className="ccrm-main">
         {section?.path === '/clients' && can('ccrm_clients_read') ? (
-          <Clients />
+          clientId ? <ClientDetail key={clientId} id={clientId} /> : <Clients />
+        ) : section?.path === '/deals' && can('ccrm_clients_read') ? (
+          <Deals />
         ) : section && can(section.capability) ? (
           <section className="ccrm-screen">
             <h1>{section.label}</h1>
