@@ -8,7 +8,7 @@
  * so the CRM is left exactly as it was: no test records, timeline entries or audit rows remain.
  */
 
-declare(strict_types=1);
+// No strict_types: wp eval-file runs this through eval(), where the declaration is not allowed.
 
 global $wpdb;
 
