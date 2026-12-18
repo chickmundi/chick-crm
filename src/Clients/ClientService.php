@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace ChickCRM\Clients;
 
+use ChickCRM\Activities\ActivityService;
 use ChickCRM\Audit\AuditLog;
+use ChickCRM\Core\NotFoundException;
 use ChickCRM\Core\Uuid;
 use ChickCRM\Core\ValidationException;
 
@@ -43,6 +45,7 @@ final class ClientService
         $this->repository->insert($id, $data);
         $client = $this->repository->find($id);
         AuditLog::record('create', 'ccrm_clients', $id, null, $client);
+        ActivityService::system('client', $id, 'client_created', 'Client created');
 
         return $client ?? [];
     }
@@ -72,6 +75,12 @@ final class ClientService
         $this->repository->update($id, $data);
         $after = $this->repository->find($id);
         AuditLog::record('update', 'ccrm_clients', $id, $before, $after);
+        if ($after !== null && $after['lifecycle_stage'] !== $before['lifecycle_stage']) {
+            ActivityService::system('client', $id, 'lifecycle_changed', sprintf(
+                'Stage set to %s',
+                ucfirst(str_replace('_', ' ', (string) $after['lifecycle_stage']))
+            ));
+        }
 
         return $after ?? [];
     }

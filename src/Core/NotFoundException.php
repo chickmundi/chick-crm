@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace ChickCRM\Clients;
+namespace ChickCRM\Core;
 
 use RuntimeException;
 

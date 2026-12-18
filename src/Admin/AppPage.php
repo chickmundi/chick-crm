@@ -32,10 +32,18 @@ final class AppPage
 
     public function adminMenuLink(): void
     {
-        add_menu_page('Chick CRM', 'Chick CRM', Capabilities::ACCESS, 'chick-crm', static function (): void {
+        $hook = add_menu_page('Chick CRM', 'Chick CRM', Capabilities::ACCESS, 'chick-crm', static function (): void {
+            // Only reached if the redirect below could not run: show a plain link instead of a blank page.
+            echo '<div class="wrap"><h1>Chick CRM</h1><p><a class="button button-primary button-hero" href="'
+                . esc_url(home_url('/app/')) . '">Open Chick CRM</a></p></div>';
+        }, 'dashicons-groups', 2);
+
+        // Redirect before WordPress prints the admin screen; redirecting from the page callback
+        // is too late because the admin header has already been sent (that gave a blank page).
+        add_action('load-' . $hook, static function (): void {
             wp_safe_redirect(home_url('/app/'));
             exit;
-        }, 'dashicons-groups', 2);
+        });
     }
 
     public function render(): void

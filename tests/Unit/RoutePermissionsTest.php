@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ChickCRM\Tests\Unit;
+
+use ChickCRM\Auth\Capabilities;
+use ChickCRM\Rest\ActivitiesController;
+use ChickCRM\Rest\ClientsController;
+use ChickCRM\Rest\ContactsController;
+use ChickCRM\Rest\DealsController;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../Support/wp-rest-stubs.php';
+
+/**
+ * Every REST route must refuse a user without the right capability.
+ */
+final class RoutePermissionsTest extends TestCase
+{
+    /** @var list<array{route: string, methods: string, permission: callable}> */
+    private static array $endpoints = [];
+
+    public static function setUpBeforeClass(): void
+    {
+        $GLOBALS['ccrm_test_routes'] = [];
+        (new ClientsController())->registerRoutes();
+        (new ContactsController())->registerRoutes();
+        (new DealsController())->registerRoutes();
+        (new ActivitiesController())->registerRoutes();
+
+        foreach ($GLOBALS['ccrm_test_routes'] as $route) {
+            $handlers = isset($route['args']['methods']) ? [$route['args']] : $route['args'];
+            foreach ($handlers as $handler) {
+                self::$endpoints[] = [
+                    'route' => $route['route'],
+                    'methods' => (string) $handler['methods'],
+                    'permission' => $handler['permission_callback'],
+                ];
+            }
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        $GLOBALS['ccrm_test_caps'] = [];
+    }
+
+    public function testRoutesAreRegistered(): void
+    {
+        self::assertGreaterThanOrEqual(20, count(self::$endpoints));
+    }
+
+    public function testEveryRouteHasAPermissionCallback(): void
+    {
+        foreach (self::$endpoints as $endpoint) {
+            self::assertIsCallable($endpoint['permission'], $endpoint['route']);
+            self::assertNotSame('__return_true', $endpoint['permission'], $endpoint['route']);
+        }
+    }
+
+    public function testAnonymousAndPlainUsersAreRefusedEverywhere(): void
+    {
+        foreach ([[], [Capabilities::ACCESS], ['read', 'edit_posts']] as $caps) {
+            $GLOBALS['ccrm_test_caps'] = $caps;
+            foreach (self::$endpoints as $endpoint) {
+                self::assertFalse(
+                    ($endpoint['permission'])(),
+                    sprintf('%s %s allowed with [%s]', $endpoint['methods'], $endpoint['route'], implode(', ', $caps))
+                );
+            }
+        }
+    }
+
+    public function testCapabilitiesWithoutCrmAccessAreRefused(): void
+    {
+        $GLOBALS['ccrm_test_caps'] = array_values(array_diff(Capabilities::all(), [Capabilities::ACCESS]));
+        foreach (self::$endpoints as $endpoint) {
+            self::assertFalse(($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
+        }
+    }
+
+    public function testOwnerIsAllowedEverywhere(): void
+    {
+        $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_owner'][1];
+        foreach (self::$endpoints as $endpoint) {
+            self::assertTrue(($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
+        }
+    }
+
+    public function testReadOnlyRoleCanReadButNotWrite(): void
+    {
+        $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_readonly'][1];
+        foreach (self::$endpoints as $endpoint) {
+            $isRead = $endpoint['methods'] === 'GET';
+            self::assertSame($isRead, ($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
+        }
+    }
+
+    public function testAccountantCannotChangeClientRecords(): void
+    {
+        $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_accountant'][1];
+        foreach (self::$endpoints as $endpoint) {
+            if ($endpoint['methods'] !== 'GET') {
+                self::assertFalse(($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
+            }
+        }
+    }
+
+    public function testOnlyRolesWithDeleteCanArchive(): void
+    {
+        foreach (Capabilities::roles() as $slug => [, $caps]) {
+            $GLOBALS['ccrm_test_caps'] = $caps;
+            $canDelete = in_array(Capabilities::CLIENTS_DELETE, $caps, true);
+            foreach (self::$endpoints as $endpoint) {
+                if ($endpoint['methods'] === 'DELETE' && !str_contains($endpoint['route'], '/contacts/(?P<contact_id>')) {
+                    self::assertSame($canDelete, ($endpoint['permission'])(), $slug . ' DELETE ' . $endpoint['route']);
+                }
+            }
+        }
+    }
+}

@@ -32,6 +32,14 @@ final class Hardening
             return $endpoints;
         });
 
+        // Nothing on this private site may be stored by the Hostinger CDN or browser caches:
+        // the host's default rules cache HTML for a week, which would serve stale or private pages.
+        add_action('send_headers', static function (): void {
+            nocache_headers();
+            header('Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0');
+        });
+        add_filter('rest_send_nocache_headers', '__return_true');
+
         // Generic login errors so attackers can't tell whether a username exists.
         add_filter('login_errors', static fn (): string => 'Incorrect login details.');
     }
