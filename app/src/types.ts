@@ -377,3 +377,41 @@ export interface WebsiteOverview {
   pagespeed_configured: boolean;
   pages: { id: string; url: string; title: string | null; http_status: number | null }[];
 }
+
+export interface ReportSection {
+  key: string;
+  title: string;
+  body: string;
+  edited: boolean;
+}
+
+export interface ReportSource {
+  n: number;
+  label: string;
+  url: string | null;
+}
+
+export interface ReportSummary {
+  id: string;
+  client_id: string;
+  run_id: string | null;
+  version: number;
+  language: 'en' | 'fr';
+  title: string;
+  status: 'draft' | 'final';
+  shared: boolean;
+  share_expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+  finalized_at: string | null;
+}
+
+export interface Report extends ReportSummary {
+  client_name: string | null;
+  sections: ReportSection[];
+  sources: ReportSource[];
+  cited_sources: ReportSource[];
+  facts_to_review: number;
+  print_url: string;
+  share_url?: string;
+}

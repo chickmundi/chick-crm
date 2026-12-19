@@ -12,6 +12,7 @@ use ChickCRM\Rest\ConnectionsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\ProjectsController;
+use ChickCRM\Rest\ReportsController;
 use ChickCRM\Rest\ResearchController;
 use ChickCRM\Rest\TodayController;
 use ChickCRM\Rest\WebsiteController;
@@ -46,6 +47,7 @@ final class RoutePermissionsTest extends TestCase
         (new ResearchController())->registerRoutes();
         (new WebsiteController())->registerRoutes();
         (new ConnectionsController())->registerRoutes();
+        (new ReportsController())->registerRoutes();
 
         foreach ($GLOBALS['ccrm_test_routes'] as $route) {
             if (str_starts_with($route['route'], '/me/')) {
@@ -167,9 +169,10 @@ final class RoutePermissionsTest extends TestCase
             $GLOBALS['ccrm_test_caps'] = $caps;
             $canDelete = in_array(Capabilities::CLIENTS_DELETE, $caps, true);
             foreach (self::$endpoints as $endpoint) {
-                // Unlinking a contact and archiving a task are routine edits, not deletions of records.
+                // Unlinking a contact, archiving a task and turning off a report's share link are
+                // routine edits, not deletions of records.
                 if ($endpoint['methods'] === 'DELETE' && !str_contains($endpoint['route'], '/contacts/(?P<contact_id>')
-                    && !str_starts_with($endpoint['route'], '/tasks/')) {
+                    && !str_starts_with($endpoint['route'], '/tasks/') && !str_ends_with($endpoint['route'], '/share')) {
                     self::assertSame($canDelete, ($endpoint['permission'])(), $slug . ' DELETE ' . $endpoint['route']);
                 }
             }

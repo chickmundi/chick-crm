@@ -213,3 +213,14 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 .ccrm-keyfield + .ccrm-keyfield { border-top: 1px solid var(--ccrm-border); margin-top: 1rem; }
 .ccrm-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f1f0ec; padding: 0.1rem 0.35rem; border-radius: 4px; overflow-wrap: anywhere; }
 .ccrm-steps-list { padding-left: 1.2rem; line-height: 1.7; }
+
+/* Research report editor */
+.ccrm-report__title { font: inherit; font-size: 1.5rem; font-weight: 600; width: 100%; min-width: 22rem; border: 1px solid transparent; border-radius: var(--ccrm-radius); padding: 0.15rem 0.35rem; margin-left: -0.35rem; background: transparent; }
+.ccrm-report__title:hover, .ccrm-report__title:focus { border-color: var(--ccrm-border); background: #fff; }
+.ccrm-report__body { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.9rem; line-height: 1.5; padding: 0.6rem 0.7rem; border: 1px solid var(--ccrm-border); border-radius: var(--ccrm-radius); resize: vertical; }
+.ccrm-report__text p, .ccrm-report__text ul { margin: 0 0 0.6rem; }
+.ccrm-report__text ul { padding-left: 1.2rem; }
+.ccrm-report__sources { margin: 0; padding-left: 1.5rem; font-size: 0.875rem; }
+.ccrm-report__sources li { margin-bottom: 0.25rem; overflow-wrap: anywhere; }
+.ccrm-screen__header:has(.ccrm-report__title) { flex-wrap: wrap; }
+.ccrm-screen__header:has(.ccrm-report__title) > div:first-child { flex: 1 1 100%; }

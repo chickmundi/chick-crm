@@ -17,6 +17,7 @@ import {
 } from '../types';
 import { RUN_STATUS } from './Research';
 import { WebsitePanel } from './WebsiteCheck';
+import { ReportsPanel } from './Report';
 
 const STEP_LABELS: Record<string, string> = {
   identify: 'Find the business',
@@ -92,6 +93,7 @@ export function ResearchRunPage({ id }: { id: string }) {
       <WebsitePanel runId={r.id} canRun={canRun} closed={closed} onFinished={refresh} />
       <FactReview clientId={r.client_id} runId={r.id} tick={tick} />
       <CompetitorsPanel clientId={r.client_id} tick={tick} />
+      <ReportsPanel clientId={r.client_id} runId={r.id} tick={tick} />
     </section>
   );
 }

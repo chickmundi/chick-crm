@@ -56,4 +56,17 @@ final class AuditRepository extends Repository
 
         return is_array($row) ? $this->hydrate($row) : null;
     }
+
+    /** @return array<string, mixed>|null Newest audit of this kind for any of the client's runs. */
+    public function latestForClient(string $clientId, string $kind): ?array
+    {
+        global $wpdb;
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM {$this->table()} WHERE client_id = %s AND kind = %s ORDER BY created_at DESC, id DESC LIMIT 1",
+            Uuid::toBytes($clientId),
+            $kind
+        ), ARRAY_A);
+
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
 }
