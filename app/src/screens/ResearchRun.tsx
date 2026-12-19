@@ -35,11 +35,22 @@ export function ResearchRunPage({ id }: { id: string }) {
   const [tick, setTick] = useState(0);
   const refresh = () => { run.reload(); setTick((t) => t + 1); };
   const canRun = can('ccrm_research_run') && can('ccrm_clients_write');
+  const [lookupError, setLookupError] = useState<string | null>(null);
 
   if (run.error) return <section className="ccrm-screen"><BackLink /><p className="ccrm-error">{run.error}</p></section>;
   if (!run.data) return <p className="ccrm-muted">Loading…</p>;
   const r = run.data;
   const closed = r.status === 'completed' || r.status === 'cancelled';
+
+  async function lookUp() {
+    setLookupError(null);
+    try {
+      await send('POST', `research/runs/${id}/google`);
+      refresh();
+    } catch (e) {
+      setLookupError(e instanceof ApiError ? (Object.values(e.fields)[0] ?? e.message) : 'Could not look it up.');
+    }
+  }
 
   async function setStatus(status: string) {
     await send('PATCH', `research/runs/${id}`, { status });
@@ -60,6 +71,7 @@ export function ResearchRunPage({ id }: { id: string }) {
         </div>
         <div className="ccrm-form__row">
           <span className={`ccrm-badge ccrm-run--${r.status}`}>{RUN_STATUS[r.status] ?? label(r.status)}</span>
+          {canRun && !closed && r.google_available && r.status !== 'needs_pick' && <button className="ccrm-button" onClick={() => void lookUp()}>Look up on Google</button>}
           {canRun && !closed && r.status === 'review' && <button className="ccrm-button" onClick={() => void setStatus('completed')}>Mark research done</button>}
           {canRun && closed && <button className="ccrm-button" onClick={() => void setStatus('researching')}>Reopen</button>}
         </div>
@@ -73,6 +85,8 @@ export function ResearchRunPage({ id }: { id: string }) {
         ))}
       </ol>
 
+      {lookupError && <p className="ccrm-error">{lookupError}</p>}
+      {identifyNote(r) && <p className="ccrm-muted ccrm-small">{identifyNote(r)}</p>}
       {r.status === 'needs_pick' && canRun && <CandidatePicker run={r} onPicked={refresh} />}
       {!closed && canRun && r.status !== 'needs_pick' && <ManualMode run={r} onImported={refresh} />}
       <WebsitePanel runId={r.id} canRun={canRun} closed={closed} onFinished={refresh} />
@@ -80,6 +94,11 @@ export function ResearchRunPage({ id }: { id: string }) {
       <CompetitorsPanel clientId={r.client_id} tick={tick} />
     </section>
   );
+}
+
+function identifyNote(r: Run): string | null {
+  const step = r.steps?.find((s) => s.step_key === 'identify');
+  return step?.message ?? null;
 }
 
 function BackLink() {

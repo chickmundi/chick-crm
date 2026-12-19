@@ -208,10 +208,20 @@ try {
         $check('a malformed PageSpeed key is refused', $r->get_status() === 422);
         $fake = 'AIzaSmokeTest' . str_repeat('x', 26);
         $r = $call('PATCH', '/settings/integrations', ['pagespeed_key' => $fake]);
-        $stored = (string) get_option(\ChickCRM\Website\PageSpeed::OPTION_KEY);
+        $stored = (string) get_option('ccrm_pagespeed_key');
         $check('the key is saved encrypted and never sent back', $r->get_status() === 200 && $r->get_data()['pagespeed']['configured'] === true
             && !str_contains(wp_json_encode($r->get_data()), $fake) && $stored !== '' && !str_contains($stored, $fake), $r->get_data());
         $check('the key can be removed', $call('PATCH', '/settings/integrations', ['pagespeed_key' => ''])->get_data()['pagespeed']['configured'] === false);
+    }
+
+
+    if (!\ChickCRM\Research\Places::configured()) {
+        $check('Google lookup without a key is refused clearly', $wrun['google_available'] === false
+            && $call('POST', '/research/runs/' . $wrun['id'] . '/google')->get_status() === 422);
+        $r = $call('PATCH', '/settings/integrations', ['places_key' => 'AIzaSmokePlaces' . str_repeat('y', 24)]);
+        $check('a Places key can be saved and is never sent back', $r->get_status() === 200 && $r->get_data()['places']['configured'] === true
+            && !str_contains((string) wp_json_encode($r->get_data()), 'AIzaSmokePlaces'));
+        $call('PATCH', '/settings/integrations', ['places_key' => '']);
     }
 
     // Two-step login (the user's meta is also cleared explicitly below, in case an object cache outlives the rollback)

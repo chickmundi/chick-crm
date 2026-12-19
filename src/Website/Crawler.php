@@ -386,7 +386,7 @@ final class Crawler
             $seen[$field . '|' . $normalized] = true;
             $ok = $this->facts->record('client', $clientId, [
                 'field_key' => $field, 'value' => $normalized, 'source_url' => $source, 'evidence_quote' => $evidence, 'inferred' => false,
-            ], $runId, $official);
+            ], $runId, $official) !== null;
             if ($ok) {
                 $total++;
             }

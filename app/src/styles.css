@@ -210,3 +210,4 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 .ccrm-speed__metrics div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.15rem 0; border-bottom: 1px dashed var(--ccrm-border); }
 .ccrm-speed__metrics dd { margin: 0; font-weight: 600; }
 .ccrm-form__row .ccrm-button { white-space: nowrap; }
+.ccrm-keyfield + .ccrm-keyfield { border-top: 1px solid var(--ccrm-border); margin-top: 1rem; }

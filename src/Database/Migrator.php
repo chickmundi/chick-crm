@@ -10,6 +10,7 @@ use ChickCRM\Database\Migrations\M0002Deals;
 use ChickCRM\Database\Migrations\M0003Projects;
 use ChickCRM\Database\Migrations\M0004Research;
 use ChickCRM\Database\Migrations\M0005WebsiteAudits;
+use ChickCRM\Database\Migrations\M0006PlaceIds;
 use ChickCRM\Database\Migrations\SeedsData;
 
 /**
@@ -29,6 +30,7 @@ final class Migrator
             M0003Projects::class,
             M0004Research::class,
             M0005WebsiteAudits::class,
+            M0006PlaceIds::class,
         ];
     }
 

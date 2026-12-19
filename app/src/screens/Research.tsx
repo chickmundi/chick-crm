@@ -97,10 +97,11 @@ export function NewResearchForm({ clientId, clientName, onCancel }: { clientId?:
           <input value={values.website_url} onChange={set('website_url')} placeholder="abcconstruction.ca" />
         </Field>
       </div>
-      <p className="ccrm-muted ccrm-small">{clientId ? 'The research will be added to this client.' : 'This creates the client at the "Researching" stage.'}</p>
+      <p className="ccrm-muted ccrm-small">{clientId ? 'The research will be added to this client.' : 'This creates the client at the "Researching" stage.'}
+        {' '}When a Google Places key is set in Settings, the CRM finds the business on Google Maps and fills in the client for you; you can edit everything afterwards.</p>
       <div className="ccrm-form__actions">
         <button type="button" className="ccrm-button" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="ccrm-button ccrm-button--primary" disabled={busy}>Start research</button>
+        <button type="submit" className="ccrm-button ccrm-button--primary" disabled={busy}>{busy ? 'Looking it up…' : 'Start research'}</button>
       </div>
     </form>
   );

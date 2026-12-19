@@ -27,7 +27,8 @@ final class ResearchService
         private readonly CandidateRepository $candidates = new CandidateRepository(),
         private readonly CompetitorRepository $competitors = new CompetitorRepository(),
         private readonly FactService $facts = new FactService(),
-        private readonly ClientRepository $clients = new ClientRepository()
+        private readonly ClientRepository $clients = new ClientRepository(),
+        private readonly Places $places = new Places()
     ) {
     }
 
@@ -95,6 +96,9 @@ final class ResearchService
         $run = $this->runs->find($id) ?? [];
         AuditLog::record('create', 'ccrm_research_runs', $id, null, $run);
         ActivityService::system('client', (string) $client['id'], 'research_started', sprintf('Research started for "%s"', $name));
+        if (Places::configured()) {
+            $this->lookup($id);
+        }
 
         return $this->get($id);
     }
@@ -118,6 +122,7 @@ final class ResearchService
         $run['steps'] = $this->runs->steps($id);
         $run['candidates'] = $candidates;
         $run['prompt'] = ResearchPrompt::build($run, $chosen);
+        $run['google_available'] = Places::configured();
 
         return $run;
     }
@@ -161,7 +166,7 @@ final class ResearchService
             (new WebsiteService())->autoStart($id, $official);
         }
         foreach ($parsed['facts'] as $fact) {
-            if ($this->facts->record('client', $clientId, $fact, $id, $official)) {
+            if ($this->facts->record('client', $clientId, $fact, $id, $official) !== null) {
                 $summary['facts_added']++;
             } else {
                 $summary['duplicates']++;
@@ -251,6 +256,14 @@ final class ResearchService
             }
         }
         AuditLog::record('research_pick', 'ccrm_research_runs', $id, $run, $this->runs->find($id));
+        if (is_string($candidate['place_id'] ?? null) && Places::configured()) {
+            $place = $this->places->details((string) $candidate['place_id']);
+            if (is_array($place)) {
+                $this->applyPlace($id, $place);
+            } else {
+                $this->runs->setStep($id, 'identify', 'done', 'Picked, but Google details could not be loaded: ' . $place);
+            }
+        }
 
         return $this->get($id);
     }
@@ -328,6 +341,129 @@ final class ResearchService
         AuditLog::record('create', 'ccrm_competitors', $id, null, $after);
 
         return $after;
+    }
+
+    /**
+     * Looks the business up on Google Maps again (for example after the key was added).
+     *
+     * @return array<string, mixed>
+     */
+    public function googleLookup(string $id): array
+    {
+        $run = $this->activeOrFail($id);
+        if (!Places::configured()) {
+            throw new ValidationException(['google' => 'Add a free Google Places key in Settings & security first.']);
+        }
+        if ($run['status'] === 'needs_pick') {
+            throw new ValidationException(['google' => 'Pick the right business first.']);
+        }
+        $this->lookup($id);
+
+        return $this->get($id);
+    }
+
+    /**
+     * Finds the business on Google Maps by name (and city). One clear match fills the client;
+     * several matches become candidates for David to pick from.
+     */
+    private function lookup(string $id): void
+    {
+        $run = $this->runs->find($id);
+        if ($run === null) {
+            return;
+        }
+        $found = $this->places->search((string) $run['query_name'], $run['query_location'] !== null ? (string) $run['query_location'] : null);
+        AuditLog::record('google_lookup', 'ccrm_research_runs', $id, null, ['results' => is_array($found) ? count($found) : 0, 'error' => is_string($found) ? $found : null]);
+        if (is_string($found)) {
+            $this->runs->setStep($id, 'identify', $run['website_url'] !== null ? 'done' : 'waiting', 'Google lookup failed: ' . $found);
+            return;
+        }
+        if ($found === []) {
+            if ($run['website_url'] === null) {
+                $this->runs->setStep($id, 'identify', 'waiting', 'Not found on Google Maps. Type the website or use the research prompt.');
+            }
+            return;
+        }
+        if ($run['website_url'] !== null) {
+            foreach ($found as $place) {
+                $site = is_string($place['websiteUri'] ?? null) ? (string) parse_url($place['websiteUri'], PHP_URL_HOST) : '';
+                if (Provenance::sameSite($site, (string) $run['website_url'])) {
+                    $this->applyPlace($id, $place);
+                    return;
+                }
+            }
+            if (count($found) === 1 && empty($found[0]['websiteUri'])) {
+                $this->applyPlace($id, $found[0]);
+                return;
+            }
+            $this->runs->setStep($id, 'identify', 'done', sprintf('%d place(s) found on Google, none with this website.', count($found)));
+            return;
+        }
+        if (count($found) === 1) {
+            $this->applyPlace($id, $found[0]);
+            return;
+        }
+        $now = current_time('mysql', true);
+        $this->candidates->deleteForRun($id);
+        foreach ($found as $place) {
+            $this->candidates->insert(Uuid::v7(), Places::toCandidate($place) + ['run_id' => $id, 'created_at' => $now]);
+        }
+        $this->runs->update($id, ['status' => 'needs_pick', 'updated_at' => $now]);
+        $this->runs->setStep($id, 'identify', 'waiting', sprintf('%d businesses match on Google: pick the right one.', count($found)));
+    }
+
+    /**
+     * Records a Google place's details as facts. Fields the client record does not have yet are
+     * filled straight away (David can still edit them); the rest wait in the review queue.
+     *
+     * @param array<string, mixed> $place
+     */
+    private function applyPlace(string $id, array $place): void
+    {
+        $run = $this->runs->find($id);
+        if ($run === null) {
+            return;
+        }
+        $clientId = (string) $run['client_id'];
+        $client = $this->clients->find($clientId) ?? [];
+        $official = $run['website_url'] !== null ? (string) $run['website_url'] : null;
+        $filled = [];
+        $added = 0;
+        foreach (Places::toFacts($place) as $fact) {
+            $factId = $this->facts->record('client', $clientId, $fact, $id, $official);
+            if ($factId === null) {
+                continue;
+            }
+            $added++;
+            $field = FactFields::get($fact['field_key']);
+            $column = $field['client'] ?? null;
+            if ($field !== null && is_string($column) && empty($client[$column])) {
+                try {
+                    $this->facts->accept($factId);
+                    $filled[] = $field['label'];
+                } catch (ValidationException) {
+                    // The client record refused the value: it stays in the review queue.
+                }
+            }
+        }
+        $now = current_time('mysql', true);
+        $name = is_string($place['displayName']['text'] ?? null) ? (string) $place['displayName']['text'] : 'the business';
+        $this->runs->setStep($id, 'identify', 'done', 'Found on Google Maps: ' . mb_substr($name, 0, 200));
+
+        $website = FactFields::normalizeUrl((string) ($place['websiteUri'] ?? ''));
+        if ($run['website_url'] === null && $website !== null) {
+            $this->runs->update($id, ['website_url' => $website, 'updated_at' => $now]);
+            $this->runs->setStep($id, 'website', 'done', $website . ' (from Google)');
+            (new WebsiteService())->autoStart($id, $website);
+        }
+        $toReview = $added - count($filled);
+        if ($toReview > 0) {
+            $this->runs->setStep($id, 'review', 'waiting', 'Facts are waiting for review.');
+        }
+        $this->runs->update($id, ['status' => $toReview > 0 ? 'review' : 'researching', 'updated_at' => $now]);
+        ActivityService::system('client', $clientId, 'google_lookup', $filled !== []
+            ? sprintf('Filled from Google Maps: %s. %d more fact(s) to review.', implode(', ', $filled), max(0, $toReview))
+            : sprintf('Found on Google Maps: %d fact(s) to review.', max(0, $toReview)));
     }
 
     /** @return array<string, mixed> */

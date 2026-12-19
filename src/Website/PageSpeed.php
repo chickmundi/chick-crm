@@ -7,7 +7,7 @@ namespace ChickCRM\Website;
 use ChickCRM\Audit\AuditLog;
 use ChickCRM\Core\Uuid;
 use ChickCRM\Research\RunRepository;
-use ChickCRM\Security\SecretBox;
+use ChickCRM\Integrations\ApiKeys;
 
 /**
  * Google PageSpeed Insights scores (free with a Google API key), one device per WP-Cron step.
@@ -17,7 +17,6 @@ use ChickCRM\Security\SecretBox;
 final class PageSpeed
 {
     public const HOOK = 'ccrm_research_audit';
-    public const OPTION_KEY = 'ccrm_pagespeed_key';
     private const STATE = 'ccrm_psi_';
     private const ENDPOINT = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
     private const METRICS = ['first-contentful-paint', 'largest-contentful-paint', 'total-blocking-time', 'cumulative-layout-shift', 'speed-index'];
@@ -34,39 +33,9 @@ final class PageSpeed
         add_action(self::HOOK, [$this, 'tick'], 10, 1);
     }
 
-    /** Where the key comes from: "constant", "settings" or null when there is none. */
     public static function keySource(): ?string
     {
-        if (defined('CCRM_PAGESPEED_API_KEY') && is_string(constant('CCRM_PAGESPEED_API_KEY')) && constant('CCRM_PAGESPEED_API_KEY') !== '') {
-            return 'constant';
-        }
-
-        return is_string(get_option(self::OPTION_KEY)) && get_option(self::OPTION_KEY) !== '' ? 'settings' : null;
-    }
-
-    public static function validKey(string $key): bool
-    {
-        return preg_match('/^[A-Za-z0-9_-]{30,60}$/', $key) === 1;
-    }
-
-    /** Saves (or with an empty string, removes) the key kept in Settings. */
-    public static function saveKey(string $key): void
-    {
-        if ($key === '') {
-            delete_option(self::OPTION_KEY);
-            return;
-        }
-        update_option(self::OPTION_KEY, SecretBox::fromSalts('pagespeed')->seal($key), false);
-    }
-
-    private static function key(): ?string
-    {
-        if (self::keySource() === 'constant') {
-            return (string) constant('CCRM_PAGESPEED_API_KEY');
-        }
-        $sealed = get_option(self::OPTION_KEY);
-
-        return is_string($sealed) && $sealed !== '' ? SecretBox::fromSalts('pagespeed')->open($sealed) : null;
+        return ApiKeys::source('pagespeed');
     }
 
     /** @return bool false when no key is set up */
@@ -150,7 +119,7 @@ final class PageSpeed
      */
     private function measure(string $url, string $strategy): string|array
     {
-        $key = self::key();
+        $key = ApiKeys::get('pagespeed');
         if ($key === null) {
             return 'The saved key could not be read. Save it again in Settings.';
         }

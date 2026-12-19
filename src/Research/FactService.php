@@ -29,18 +29,19 @@ final class FactService
     /**
      * Saves a researched fact. Confidence and status come from Provenance rules.
      *
-     * @param array{field_key: string, value: string, source_url: ?string, evidence_quote: ?string, inferred: bool} $fact
-     * @return bool false when the same value was already recorded
+     * @param array{field_key: string, value: string, source_url: ?string, evidence_quote: ?string, inferred: bool, source_type?: string} $fact
+     * @return string|null The new fact's id, or null when the same value was already recorded
      */
-    public function record(string $subjectType, string $subjectId, array $fact, ?string $runId, ?string $officialUrl): bool
+    public function record(string $subjectType, string $subjectId, array $fact, ?string $runId, ?string $officialUrl): ?string
     {
         if ($this->facts->duplicate($subjectType, $subjectId, $fact['field_key'], $fact['value'])) {
-            return false;
+            return null;
         }
-        $sourceType = $fact['inferred'] ? 'ai' : 'web_page';
+        $sourceType = $fact['inferred'] ? 'ai' : ($fact['source_type'] ?? 'web_page');
         $rules = Provenance::classify($sourceType, $fact['source_url'], $officialUrl);
         $now = current_time('mysql', true);
-        $this->facts->insert(Uuid::v7(), [
+        $id = Uuid::v7();
+        $this->facts->insert($id, [
             'subject_type' => $subjectType,
             'subject_id' => $subjectId,
             'run_id' => $runId,
@@ -56,7 +57,7 @@ final class FactService
             'updated_at' => $now,
         ]);
 
-        return true;
+        return $id;
     }
 
     /**
