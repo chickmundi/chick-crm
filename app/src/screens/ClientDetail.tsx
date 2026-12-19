@@ -6,6 +6,7 @@ import { navigate } from '../router';
 import { ProjectsPanel } from './Projects';
 import { ClientResearchPanel } from './Research';
 import { ReportsPanel } from './Report';
+import { DiscoveryPanel } from './Discovery';
 import {
   Activity,
   Client,
@@ -70,6 +71,7 @@ export function ClientDetail({ id }: { id: string }) {
           <DealsPanel client={c} writable={writable} onChange={() => { client.reload(); refreshTimeline(); }} />
           <ContactsPanel clientId={id} writable={writable} onChange={refreshTimeline} />
           <ProjectsPanel client={c} onChange={() => { client.reload(); refreshTimeline(); }} />
+          <DiscoveryPanel clientId={id} />
           <TimelinePanel subjectPath={`clients/${id}`} writable={writable} tick={timelineTick} />
         </div>
         <div className="ccrm-columns__side">

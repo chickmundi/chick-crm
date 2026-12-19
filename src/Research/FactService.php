@@ -61,6 +61,37 @@ final class FactService
     }
 
     /**
+     * An answer from the client's discovery form. It goes to the review queue (high confidence)
+     * rather than straight onto the client record: the form is reachable by anyone holding the
+     * link, so David confirms before anything changes.
+     *
+     * @return string|null The new fact's id, or null when the same value is already on file.
+     */
+    public function recordFromClient(string $clientId, string $field, string $value, string $note): ?string
+    {
+        if ($this->facts->duplicate('client', $clientId, $field, $value)) {
+            return null;
+        }
+        $id = Uuid::v7();
+        $now = current_time('mysql', true);
+        $this->facts->insert($id, [
+            'subject_type' => 'client',
+            'subject_id' => $clientId,
+            'field_key' => $field,
+            'value' => $value,
+            'source_type' => 'wizard',
+            'source_url' => null,
+            'evidence_quote' => mb_substr($note, 0, 1000),
+            'confidence' => 'high',
+            'status' => 'unverified',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    /**
      * A fact David enters himself: verified straight away and applied to the client.
      *
      * @param array<string, mixed> $input

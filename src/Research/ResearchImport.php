@@ -62,7 +62,7 @@ final class ResearchImport
         $facts = [];
         foreach (self::listOf($data, 'facts', self::MAX_FACTS, $skipped) as $i => $item) {
             $field = is_string($item['field'] ?? null) ? trim($item['field']) : '';
-            if (!FactFields::exists($field)) {
+            if (!FactFields::researchable($field)) {
                 $skipped[] = sprintf('facts[%d]: unknown field "%s".', $i, mb_substr($field, 0, 60));
                 continue;
             }
