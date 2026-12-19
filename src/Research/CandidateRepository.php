@@ -16,7 +16,7 @@ final class CandidateRepository extends Repository
 
     protected function columns(): array
     {
-        return ['run_id', 'name', 'address', 'phone', 'website_url', 'maps_url', 'source_url', 'note', 'created_at'];
+        return ['run_id', 'name', 'address', 'phone', 'website_url', 'maps_url', 'place_id', 'source_url', 'note', 'created_at'];
     }
 
     protected function uuidColumns(): array

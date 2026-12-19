@@ -21,7 +21,7 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * /research/runs[/{id}[/import|/pick]], /clients/{id}/facts, /facts[/{id}/{action}],
+ * /research/runs[/{id}[/import|/pick|/google]], /clients/{id}/facts, /facts[/{id}/{action}],
  * /clients/{id}/competitors, /competitors/{id}, /fact-fields
  */
 final class ResearchController
@@ -71,6 +71,11 @@ final class ResearchController
         register_rest_route($ns, '/research/runs/' . self::UUID . '/import', [
             'methods' => WP_REST_Server::CREATABLE,
             'callback' => fn (WP_REST_Request $r) => self::respond(fn (): array => $this->research->import(self::uuidParam($r), self::str(self::body($r), 'answer')), 200, 'Research not found.'),
+            'permission_callback' => $run,
+        ]);
+        register_rest_route($ns, '/research/runs/' . self::UUID . '/google', [
+            'methods' => WP_REST_Server::CREATABLE,
+            'callback' => fn (WP_REST_Request $r) => self::respond(fn (): array => $this->research->googleLookup(self::uuidParam($r)), 200, 'Research not found.'),
             'permission_callback' => $run,
         ]);
         register_rest_route($ns, '/research/runs/' . self::UUID . '/pick', [

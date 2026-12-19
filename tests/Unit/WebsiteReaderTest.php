@@ -165,8 +165,8 @@ HTML;
 
     public function testPageSpeedKeyFormat(): void
     {
-        self::assertTrue(PageSpeed::validKey('AIzaSyD-abcdefghijklmnopqrstuvwxyz0123'));
-        self::assertFalse(PageSpeed::validKey('short'));
-        self::assertFalse(PageSpeed::validKey('AIzaSyD abcdefghijklmnopqrstuvwxyz0123'));
+        self::assertTrue(\ChickCRM\Integrations\ApiKeys::valid('AIzaSyD-abcdefghijklmnopqrstuvwxyz0123'));
+        self::assertFalse(\ChickCRM\Integrations\ApiKeys::valid('short'));
+        self::assertFalse(\ChickCRM\Integrations\ApiKeys::valid('AIzaSyD abcdefghijklmnopqrstuvwxyz0123'));
     }
 }

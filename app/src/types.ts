@@ -263,6 +263,7 @@ export interface ResearchRun {
   steps?: ResearchStep[];
   candidates?: BusinessCandidate[];
   prompt?: string;
+  google_available?: boolean;
 }
 
 export interface Fact {
