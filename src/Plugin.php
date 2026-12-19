@@ -7,6 +7,7 @@ namespace ChickCRM;
 use ChickCRM\Admin\AppPage;
 use ChickCRM\Auth\Roles;
 use ChickCRM\Database\Migrator;
+use ChickCRM\Rest\AccountController;
 use ChickCRM\Rest\ActivitiesController;
 use ChickCRM\Rest\ClientsController;
 use ChickCRM\Rest\ContactsController;
@@ -14,6 +15,8 @@ use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\ProjectsController;
 use ChickCRM\Rest\TodayController;
 use ChickCRM\Security\Hardening;
+use ChickCRM\Security\HostGuard;
+use ChickCRM\Security\LoginFlow;
 
 /**
  * Wires the modules together. Each module registers its own hooks.
@@ -29,12 +32,16 @@ final class Plugin
 
     public function boot(): void
     {
+        (new HostGuard())->register();
+
         // Run pending migrations after a plugin update without needing re-activation.
         if (get_option(Migrator::OPTION_VERSION) !== Migrator::latestVersion()) {
             (new Migrator())->migrate();
         }
 
         (new Hardening())->register();
+        (new LoginFlow())->register();
+        add_filter('rest_pre_dispatch', [AccountController::class, 'gate'], 10, 3);
         (new AppPage())->register();
 
         add_action('rest_api_init', static function (): void {
@@ -44,6 +51,7 @@ final class Plugin
             (new ActivitiesController())->registerRoutes();
             (new ProjectsController())->registerRoutes();
             (new TodayController())->registerRoutes();
+            (new AccountController())->registerRoutes();
         });
     }
 

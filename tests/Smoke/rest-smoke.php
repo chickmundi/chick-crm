@@ -38,6 +38,9 @@ $call = static function (string $method, string $route, array $body = []): WP_RE
     return rest_get_server()->dispatch($request);
 };
 
+// Never touch the two-step login of a user who really uses it.
+$had2fa = (new \ChickCRM\Security\TwoFactor())->isEnabled($userId);
+
 $wpdb->query('START TRANSACTION');
 try {
     $r = $call('POST', '/clients', ['display_name' => 'Smoke Test Inc', 'default_currency' => 'CAD']);
@@ -131,6 +134,31 @@ try {
     $check('project timeline records creation and done tasks', in_array('project_created', $projectKinds, true)
         && in_array('task_done', $projectKinds, true), $projectKinds);
 
+    // Two-step login (the user's meta is also cleared explicitly below, in case an object cache outlives the rollback)
+    if (!$had2fa) {
+    $r = $call('POST', '/me/two-factor/setup');
+    $setup = $r->get_data();
+    $check('start two-step setup', $r->get_status() === 200 && strlen($setup['secret'] ?? '') === 32 && str_starts_with($setup['uri'], 'otpauth://totp/'), $r->get_status());
+    $r = $call('POST', '/me/two-factor/confirm', ['code' => '000000']);
+    $check('wrong setup code is refused', $r->get_status() === 422);
+    $step = \ChickCRM\Security\Totp::step(time());
+    $r = $call('POST', '/me/two-factor/confirm', ['code' => \ChickCRM\Security\Totp::code($setup['secret'], $step)]);
+    $backup = $r->get_data()['backup_codes'] ?? [];
+    $check('confirm setup returns 10 backup codes', $r->get_status() === 200 && count($backup) === 10, $r->get_status());
+    $sealed = (string) get_user_meta($userId, 'ccrm_2fa_secret', true);
+    $check('secret is stored encrypted', $sealed !== '' && !str_contains($sealed, $setup['secret']));
+    $tf = new \ChickCRM\Security\TwoFactor();
+    $check('same code cannot be replayed', !$tf->verifyCode($userId, \ChickCRM\Security\Totp::code($setup['secret'], $step), false));
+    $check('backup code works once', $tf->verifyCode($userId, $backup[0]) && !$tf->verifyCode($userId, $backup[0]));
+    $check('status shows 9 backup codes left', $call('GET', '/me/two-factor')->get_data()['backup_codes_left'] === 9);
+    $token = $tf->createLoginToken($userId);
+    $check('login token checks out once issued', $tf->loginTokenValid($userId, $token) && !$tf->loginTokenValid($userId, 'x' . $token));
+    $r = $call('POST', '/me/two-factor/disable', ['code' => $backup[1]]);
+    $check('turn off with a backup code', $r->get_status() === 200 && $r->get_data()['enabled'] === false, $r->get_data());
+    } else {
+        WP_CLI::log('skip two-step checks: this user has two-step login on');
+    }
+
     $audit = (int) $wpdb->get_var($wpdb->prepare(
         "SELECT COUNT(*) FROM {$wpdb->prefix}ccrm_audit_log WHERE actor_id = %d AND created_at >= %s",
         $userId,
@@ -142,6 +170,11 @@ try {
     $check('anonymous is refused', $call('GET', '/deals')->get_status() === 401);
 } finally {
     $wpdb->query('ROLLBACK');
+    foreach ($had2fa ? [] : ['ccrm_2fa_secret', 'ccrm_2fa_pending', 'ccrm_2fa_last_step', 'ccrm_2fa_backup', 'ccrm_2fa_login'] as $metaKey) {
+        delete_user_meta($userId, $metaKey);
+    }
+    delete_transient('ccrm_2fa_fail_' . $userId);
+    clean_user_cache($userId);
 }
 
 $left = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ccrm_clients WHERE display_name = %s", 'Smoke Test Inc'));

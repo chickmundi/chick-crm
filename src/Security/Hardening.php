@@ -41,7 +41,14 @@ final class Hardening
         add_filter('rest_send_nocache_headers', '__return_true');
 
         // Generic login errors so attackers can't tell whether a username exists.
-        add_filter('login_errors', static fn (): string => 'Incorrect login details.');
+        // Only wrong username/password errors are merged, so other messages (throttling) still show.
+        add_filter('authenticate', static function (mixed $user): mixed {
+            if ($user instanceof \WP_Error
+                && array_intersect($user->get_error_codes(), ['invalid_username', 'invalid_email', 'incorrect_password']) !== []) {
+                return new \WP_Error('incorrect_password', 'Incorrect login details.');
+            }
+            return $user;
+        }, 99);
     }
 
     public function requireLogin(): void
