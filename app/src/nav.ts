@@ -15,5 +15,5 @@ export const NAV: NavItem[] = [
   { path: '/prompts', label: 'Prompt generator', capability: 'ccrm_projects_read', phase: 3 },
   { path: '/finance', label: 'Quotes & invoices', capability: 'ccrm_finance_read', phase: 4 },
   { path: '/maintenance', label: 'Maintenance', capability: 'ccrm_projects_read', phase: 5 },
-  { path: '/settings', label: 'Settings', capability: 'ccrm_settings_manage', phase: 1 },
+  { path: '/settings', label: 'Settings & security', capability: 'ccrm_access' },
 ];

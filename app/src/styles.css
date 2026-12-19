@@ -146,3 +146,10 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 .ccrm-calendar__day.is-today { outline: 2px solid var(--ccrm-accent); }
 .ccrm-calendar__task { font: inherit; font-size: 12px; text-align: left; border: 0; border-radius: 3px; padding: 2px 4px; background: var(--ccrm-surface); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ccrm-calendar__task.is-done { text-decoration: line-through; color: var(--ccrm-muted); }
+
+/* Account security */
+.ccrm-qr { display: block; margin: 0.5rem 0; image-rendering: pixelated; border: 1px solid var(--ccrm-border); border-radius: 6px; }
+.ccrm-secret { font-size: 0.95rem; letter-spacing: 0.05em; user-select: all; }
+.ccrm-steps { margin: 0.5rem 0; padding-left: 1.2rem; }
+.ccrm-codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 0.3rem 2rem; font-size: 1rem; }
+.ccrm-badge--ok { background: #e3f4e8; color: #17603a; }

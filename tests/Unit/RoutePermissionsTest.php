@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ChickCRM\Tests\Unit;
 
 use ChickCRM\Auth\Capabilities;
+use ChickCRM\Rest\AccountController;
 use ChickCRM\Rest\ActivitiesController;
 use ChickCRM\Rest\ClientsController;
 use ChickCRM\Rest\ContactsController;
@@ -26,6 +27,9 @@ final class RoutePermissionsTest extends TestCase
     /** @var list<array{route: string, methods: string, permission: callable}> */
     private static array $endpoints = [];
 
+    /** @var list<array<string, mixed>> */
+    private static array $selfService = [];
+
     public static function setUpBeforeClass(): void
     {
         $GLOBALS['ccrm_test_routes'] = [];
@@ -35,8 +39,14 @@ final class RoutePermissionsTest extends TestCase
         (new ActivitiesController())->registerRoutes();
         (new ProjectsController())->registerRoutes();
         (new TodayController())->registerRoutes();
+        (new AccountController())->registerRoutes();
 
         foreach ($GLOBALS['ccrm_test_routes'] as $route) {
+            if (str_starts_with($route['route'], '/me/')) {
+                // The user's own account security: any CRM user, read and write. Tested separately.
+                self::$selfService[] = $route;
+                continue;
+            }
             $handlers = isset($route['args']['methods']) ? [$route['args']] : $route['args'];
             foreach ($handlers as $handler) {
                 self::$endpoints[] = [
@@ -51,6 +61,20 @@ final class RoutePermissionsTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['ccrm_test_caps'] = [];
+    }
+
+    public function testAccountSecurityIsOpenToEveryCrmUserOnly(): void
+    {
+        self::assertCount(5, self::$selfService);
+        foreach (self::$selfService as $route) {
+            $permission = $route['args']['permission_callback'];
+            $GLOBALS['ccrm_test_caps'] = [Capabilities::ACCESS];
+            self::assertTrue($permission(), $route['route']);
+            foreach ([[], ['read', 'edit_posts']] as $caps) {
+                $GLOBALS['ccrm_test_caps'] = $caps;
+                self::assertFalse($permission(), $route['route']);
+            }
+        }
     }
 
     public function testRoutesAreRegistered(): void
@@ -103,7 +127,8 @@ final class RoutePermissionsTest extends TestCase
     {
         $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_readonly'][1];
         foreach (self::$endpoints as $endpoint) {
-            $isRead = $endpoint['methods'] === 'GET';
+            // Settings are for the owner only, even to read.
+            $isRead = $endpoint['methods'] === 'GET' && !str_starts_with($endpoint['route'], '/settings');
             self::assertSame($isRead, ($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
         }
     }

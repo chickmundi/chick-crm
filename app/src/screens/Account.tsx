@@ -1,0 +1,196 @@
+import qrcode from 'qrcode-generator';
+import { FormEvent, useState } from 'react';
+import { ApiError, get, send } from '../api';
+import { Field, Panel, useLoad } from '../components';
+import { can, config } from '../config';
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  required: boolean;
+  backup_codes_left: number;
+}
+
+/** Account security: two-step login for the signed-in user, and (for the owner) the site-wide rule. */
+export function Account({ forced, onChange }: { forced?: boolean; onChange?: () => void }) {
+  const status = useLoad(() => get<TwoFactorStatus>('me/two-factor'), []);
+  const refresh = () => { status.reload(); onChange?.(); };
+
+  return (
+    <section className="ccrm-screen">
+      <header className="ccrm-screen__header">
+        <div>
+          <h1>Settings & security</h1>
+          <p className="ccrm-muted">Signed in as {config.user.name}</p>
+        </div>
+      </header>
+      {forced && (
+        <p className="ccrm-error" role="alert">
+          Two-step login is required on this CRM. Set it up below to open the rest of the app.
+        </p>
+      )}
+      {status.error && <p className="ccrm-error">{status.error}</p>}
+      {status.data && <TwoFactorPanel status={status.data} onChange={refresh} />}
+      {can('ccrm_settings_manage') && status.data && <SiteSecurityPanel myStatus={status.data} />}
+    </section>
+  );
+}
+
+function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; onChange: () => void }) {
+  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'disable' | 'regenerate' | null>(null);
+
+  async function run<T>(call: () => Promise<T>): Promise<T | null> {
+    setError(null);
+    try {
+      return await call();
+    } catch (e) {
+      setError(e instanceof ApiError ? (e.fields.code ?? e.message) : 'Something went wrong.');
+      return null;
+    }
+  }
+
+  async function start() {
+    const result = await run(() => send<{ secret: string; uri: string }>('POST', 'me/two-factor/setup'));
+    if (result) { setSetup(result); setCode(''); }
+  }
+
+  async function confirm(e: FormEvent) {
+    e.preventDefault();
+    const result = await run(() => send<{ backup_codes: string[] }>('POST', 'me/two-factor/confirm', { code }));
+    if (result) { setCodes(result.backup_codes); setSetup(null); setCode(''); onChange(); }
+  }
+
+  async function submitMode(e: FormEvent) {
+    e.preventDefault();
+    if (mode === 'disable') {
+      if (await run(() => send('POST', 'me/two-factor/disable', { code })) !== null) { setMode(null); setCode(''); onChange(); }
+    } else if (mode === 'regenerate') {
+      const result = await run(() => send<{ backup_codes: string[] }>('POST', 'me/two-factor/backup-codes', { code }));
+      if (result) { setCodes(result.backup_codes); setMode(null); setCode(''); onChange(); }
+    }
+  }
+
+  return (
+    <Panel title="Two-step login">
+      {codes && <BackupCodeList codes={codes} onDone={() => setCodes(null)} />}
+      {!codes && !status.enabled && !setup && (
+        <>
+          <p>
+            After your password, the CRM will also ask for a 6-digit code from an authenticator app on your phone
+            (Google Authenticator, Microsoft Authenticator, 1Password or similar). Someone who learns your password still can't get in.
+          </p>
+          <button className="ccrm-button ccrm-button--primary" onClick={() => void start()}>Set up two-step login</button>
+        </>
+      )}
+      {setup && (
+        <form className="ccrm-form ccrm-subform" onSubmit={confirm}>
+          <ol className="ccrm-steps">
+            <li>Open your authenticator app and add an account by scanning this code.</li>
+          </ol>
+          <img className="ccrm-qr" src={qrDataUrl(setup.uri)} alt="QR code to add Chick CRM to your authenticator app" width={200} height={200} />
+          <p className="ccrm-muted ccrm-small">Can't scan? Enter this key by hand: <code className="ccrm-secret">{setup.secret.match(/.{1,4}/g)?.join(' ')}</code></p>
+          <ol className="ccrm-steps" start={2}>
+            <li>Type the 6-digit code the app shows.</li>
+          </ol>
+          <Field label="Code from the app">
+            <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" autoFocus />
+          </Field>
+          {error && <p className="ccrm-error" role="alert">{error}</p>}
+          <div className="ccrm-form__actions">
+            <button type="button" className="ccrm-button" onClick={() => setSetup(null)}>Cancel</button>
+            <button type="submit" className="ccrm-button ccrm-button--primary" disabled={code.replace(/\s/g, '').length !== 6}>Turn on</button>
+          </div>
+        </form>
+      )}
+      {!codes && status.enabled && (
+        <>
+          <p><span className="ccrm-badge ccrm-badge--ok">On</span> You'll be asked for a code each time you sign in.</p>
+          <p className={status.backup_codes_left <= 2 ? 'ccrm-error' : 'ccrm-muted'}>
+            {status.backup_codes_left} backup code{status.backup_codes_left === 1 ? '' : 's'} left.
+          </p>
+          {mode ? (
+            <form className="ccrm-form ccrm-subform" onSubmit={submitMode}>
+              <Field label={mode === 'disable' ? 'Enter a code from your app (or a backup code) to turn this off' : 'Enter a current code from your app'}>
+                <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" autoFocus />
+              </Field>
+              {error && <p className="ccrm-error" role="alert">{error}</p>}
+              <div className="ccrm-form__actions">
+                <button type="button" className="ccrm-button" onClick={() => { setMode(null); setError(null); }}>Cancel</button>
+                <button type="submit" className="ccrm-button ccrm-button--primary">{mode === 'disable' ? 'Turn off' : 'Make new backup codes'}</button>
+              </div>
+            </form>
+          ) : (
+            <div className="ccrm-form__row">
+              <button className="ccrm-button" onClick={() => setMode('regenerate')}>New backup codes</button>
+              {!status.required && <button className="ccrm-link" onClick={() => setMode('disable')}>Turn off two-step login</button>}
+            </div>
+          )}
+        </>
+      )}
+      {error && !setup && !mode && <p className="ccrm-error" role="alert">{error}</p>}
+    </Panel>
+  );
+}
+
+function BackupCodeList({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="ccrm-subform">
+      <p><strong>Save these backup codes now.</strong> Each one works once, if you lose your phone. They won't be shown again.</p>
+      <ul className="ccrm-codes">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
+      <div className="ccrm-form__actions">
+        <button className="ccrm-button" onClick={() => { void navigator.clipboard?.writeText(codes.join('\n')).then(() => setCopied(true)); }}>
+          {copied ? 'Copied' : 'Copy codes'}
+        </button>
+        <button className="ccrm-button ccrm-button--primary" onClick={onDone}>I saved them</button>
+      </div>
+    </div>
+  );
+}
+
+function SiteSecurityPanel({ myStatus }: { myStatus: TwoFactorStatus }) {
+  const settings = useLoad(() => get<{ two_factor_required: boolean }>('settings/security'), []);
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggle(required: boolean) {
+    setError(null);
+    try {
+      await send('PATCH', 'settings/security', { two_factor_required: required });
+      settings.reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? (e.fields.two_factor_required ?? e.message) : 'Could not save.');
+    }
+  }
+
+  return (
+    <Panel title="Rules for everyone">
+      {settings.data && (
+        <label className="ccrm-check">
+          <input
+            type="checkbox"
+            checked={settings.data.two_factor_required}
+            disabled={!myStatus.enabled && !settings.data.two_factor_required}
+            onChange={(e) => void toggle(e.target.checked)}
+          />
+          Require two-step login for every CRM user
+        </label>
+      )}
+      <p className="ccrm-muted ccrm-small">
+        {myStatus.enabled
+          ? 'Users without it will have to set it up before they can see any CRM data.'
+          : 'Turn it on for your own account first.'}
+      </p>
+      {error && <p className="ccrm-error">{error}</p>}
+    </Panel>
+  );
+}
+
+function qrDataUrl(text: string): string {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  return qr.createDataURL(5, 4);
+}

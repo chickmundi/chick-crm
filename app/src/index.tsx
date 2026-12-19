@@ -1,8 +1,11 @@
 import { createRoot } from 'react-dom/client';
+import { get } from './api';
+import { useLoad } from './components';
 import { CommandPalette } from './CommandPalette';
 import { can, config } from './config';
 import { NAV } from './nav';
 import { navigate, usePath } from './router';
+import { Account, TwoFactorStatus } from './screens/Account';
 import { ClientDetail } from './screens/ClientDetail';
 import { Clients } from './screens/Clients';
 import { Deals } from './screens/Deals';
@@ -13,6 +16,8 @@ import './styles.css';
 
 function App() {
   const path = usePath();
+  const security = useLoad(() => get<TwoFactorStatus>('me/two-factor'), []);
+  const mustSetUp2fa = security.data?.required === true && !security.data.enabled;
   const clientId = /^\/clients\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const projectId = /^\/projects\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const section = NAV.find((n) => (n.path === '/' ? path === '/' : path.startsWith(n.path)));
@@ -43,7 +48,11 @@ function App() {
         </div>
       </aside>
       <main className="ccrm-main">
-        {section?.path === '/clients' && can('ccrm_clients_read') ? (
+        {mustSetUp2fa ? (
+          <Account forced onChange={security.reload} />
+        ) : section?.path === '/settings' ? (
+          <Account onChange={security.reload} />
+        ) : section?.path === '/clients' && can('ccrm_clients_read') ? (
           clientId ? <ClientDetail key={clientId} id={clientId} /> : <Clients />
         ) : section?.path === '/deals' && can('ccrm_clients_read') ? (
           <Deals />
