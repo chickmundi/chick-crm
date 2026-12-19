@@ -55,7 +55,8 @@ final class PageParser
 
         // Remove what is not readable text before taking the text.
         foreach (['//script', '//style', '//noscript', '//template', '//svg', '//iframe'] as $q) {
-            foreach (iterator_to_array($xpath->query($q) ?: []) as $node) {
+            $found = $xpath->query($q);
+            foreach ($found !== false ? iterator_to_array($found) : [] as $node) {
                 $node->parentNode?->removeChild($node);
             }
         }
