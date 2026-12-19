@@ -6,7 +6,7 @@ namespace ChickCRM\Database\Migrations;
 
 /**
  * Quotes and invoices (one table, told apart by kind), their payments, and the counters that give
- * issued documents gap-free numbers. Lines, taxes and the seller and buyer details are JSON
+ * issued documents gap-free numbers. Line items (not "lines": a reserved word in MySQL), taxes and the seller and buyer details are JSON
  * snapshots: once a document is sent or issued it never changes, even if rates or details do.
  */
 final class M0011Finance implements Migration
@@ -30,7 +30,7 @@ final class M0011Finance implements Migration
   title varchar(200) NULL,
   issue_date date NULL,
   due_date date NULL,
-  lines longtext NOT NULL,
+  line_items longtext NOT NULL,
   taxes longtext NOT NULL,
   subtotal_minor bigint NOT NULL DEFAULT 0,
   tax_minor bigint NOT NULL DEFAULT 0,

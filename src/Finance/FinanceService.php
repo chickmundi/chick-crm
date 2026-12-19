@@ -504,7 +504,7 @@ final class FinanceService
             }
         }
         $lines = $row['lines'] ?? [];
-        $out['lines'] = (string) wp_json_encode($lines);
+        $out['line_items'] = (string) wp_json_encode($lines);
         $totals = isset($row['total_minor'], $row['taxes']) ? $row : Calculator::totals($lines, (string) $row['tax_code'], (string) $row['currency']);
         $out['taxes'] = (string) wp_json_encode($totals['taxes']);
         foreach (['subtotal_minor', 'tax_minor', 'total_minor'] as $k) {

@@ -9,7 +9,7 @@ use ChickCRM\Core\Uuid;
 
 final class DocumentRepository extends Repository
 {
-    private const JSON = ['lines', 'taxes', 'seller', 'buyer'];
+    private const JSON = ['line_items', 'taxes', 'seller', 'buyer'];
 
     protected function tableName(): string
     {
@@ -19,7 +19,7 @@ final class DocumentRepository extends Repository
     protected function columns(): array
     {
         return ['kind', 'number', 'client_id', 'project_id', 'quote_id', 'status', 'language', 'currency', 'tax_code', 'title', 'issue_date', 'due_date',
-            'lines', 'taxes', 'subtotal_minor', 'tax_minor', 'total_minor', 'paid_minor', 'notes', 'terms', 'seller', 'buyer',
+            'line_items', 'taxes', 'subtotal_minor', 'tax_minor', 'total_minor', 'paid_minor', 'notes', 'terms', 'seller', 'buyer',
             'issued_at', 'issued_by', 'decided_at', 'voided_at', 'voided_by', 'void_reason', 'created_by', 'created_at', 'updated_at', 'archived_at'];
     }
 
@@ -39,8 +39,13 @@ final class DocumentRepository extends Repository
         foreach (self::JSON as $column) {
             if (array_key_exists($column, $row)) {
                 $decoded = is_string($row[$column]) ? json_decode($row[$column], true) : null;
-                $row[$column] = is_array($decoded) ? $decoded : ($column === 'lines' || $column === 'taxes' ? [] : null);
+                $row[$column] = is_array($decoded) ? $decoded : ($column === 'line_items' || $column === 'taxes' ? [] : null);
             }
+        }
+        // The API calls them "lines"; the column cannot, as LINES is reserved in MySQL.
+        if (array_key_exists('line_items', $row)) {
+            $row['lines'] = $row['line_items'];
+            unset($row['line_items']);
         }
 
         return $row;
