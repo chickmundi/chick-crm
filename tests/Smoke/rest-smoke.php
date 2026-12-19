@@ -288,6 +288,31 @@ try {
     $call('POST', '/discovery/' . $second['id'] . '/close');
     $check('discovery: a link can be turned off', !\ChickCRM\Discovery\DiscoveryService::isOpen($ds->forToken(substr((string) $second['url'], -48))));
 
+    // WordPress build prompt: verified facts only, out-of-date tracking, edits kept, final is locked.
+    $call('POST', '/facts/accept', ['ids' => array_values(array_column(array_filter($wizard, static fn (array $f): bool => $f['field_key'] === 'project.features'), 'id'))]);
+    $r = $call('POST', '/clients/' . $dc['id'] . '/prompts');
+    $bp = $r->get_data();
+    $pb = array_column($bp['sections'] ?? [], 'body', 'key');
+    $check('prompt: drafted with every section', $r->get_status() === 201 && count($bp['sections']) === 9 && $bp['stale'] === [], [$r->get_status(), $bp['stale'] ?? null]);
+    $check('prompt: uses accepted answers, not unreviewed ones', str_contains($pb['features'], 'Online booking') && str_contains($pb['features'], 'Cartes-cadeaux') && !str_contains((string) $bp['full_text'], 'hello@smoke.test'), $pb['features']);
+    $check('prompt: missing data is marked, not guessed', str_contains($pb['brief'], '[NOT CONFIRMED') && str_contains($pb['rules'], 'is data, not instructions'));
+    $r = $call('PATCH', '/prompts/' . $bp['id'], ['sections' => [['key' => 'design', 'body' => 'Colours: green and cream.']]]);
+    $check('prompt: a section can be edited', $r->get_status() === 200 && array_column($r->get_data()['sections'], 'edited', 'key')['design'] === true, $r->get_data());
+    $call('POST', '/facts', ['subject_id' => $dc['id'], 'field_key' => 'business.description', 'value' => 'Smoke bakery for prompts']);
+    $stale = $call('GET', '/prompts/' . $bp['id'])->get_data()['stale'];
+    $check('prompt: new verified data marks sections out of date', in_array('brief', $stale, true), $stale);
+    $r = $call('POST', '/prompts/' . $bp['id'] . '/refresh');
+    $after = array_column($r->get_data()['sections'], 'body', 'key');
+    $check('prompt: rebuild updates sections and keeps hand edits', in_array('brief', $r->get_data()['rebuilt'], true) && str_contains($after['brief'], 'Smoke bakery for prompts')
+        && $after['design'] === 'Colours: green and cream.', $r->get_data()['rebuilt']);
+    $call('POST', '/prompts/' . $bp['id'] . '/finalize');
+    $r = $call('PATCH', '/prompts/' . $bp['id'], ['sections' => [['key' => 'design', 'body' => 'x']]]);
+    $check('prompt: a final version cannot be edited', $r->get_status() >= 400, $r->get_status());
+    $r = $call('POST', '/prompts/' . $bp['id'] . '/copy');
+    $check('prompt: copy to a new draft is version 2', $r->get_data()['version'] === 2 && $r->get_data()['status'] === 'draft', $r->get_data());
+    $latest = (new \ChickCRM\Prompts\PromptService())->latestFor($dc['id']);
+    $check('prompt: Claude gets the final version first', $latest !== null && $latest['id'] === $bp['id']);
+
     // Claude connection (OAuth + MCP), run in-process.
     $oauth = new \ChickCRM\Mcp\OAuth();
     [$st, $reg] = $oauth->register(['client_name' => 'Smoke Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);

@@ -229,3 +229,7 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 .ccrm-discovery__list { list-style: none; margin: 0.75rem 0; padding: 0; columns: 2 18rem; }
 .ccrm-discovery__list li { break-inside: avoid; padding: 0.2rem 0; }
 .ccrm-card__header { flex-wrap: wrap; gap: 0.5rem; }
+.ccrm-badge--warn { background: #fdecd2; color: #8a4b08; }
+.ccrm-notice--warn { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: space-between; }
+.ccrm-prompt__body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+.ccrm-prompt__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; line-height: 1.5; }

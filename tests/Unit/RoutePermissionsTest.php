@@ -13,6 +13,7 @@ use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\DiscoveryController;
 use ChickCRM\Rest\ProjectsController;
+use ChickCRM\Rest\PromptsController;
 use ChickCRM\Rest\ReportsController;
 use ChickCRM\Rest\ResearchController;
 use ChickCRM\Rest\TodayController;
@@ -50,6 +51,7 @@ final class RoutePermissionsTest extends TestCase
         (new ConnectionsController())->registerRoutes();
         (new ReportsController())->registerRoutes();
         (new DiscoveryController())->registerRoutes();
+        (new PromptsController())->registerRoutes();
 
         foreach ($GLOBALS['ccrm_test_routes'] as $route) {
             if (str_starts_with($route['route'], '/me/')) {
@@ -150,7 +152,9 @@ final class RoutePermissionsTest extends TestCase
             if ($endpoint['methods'] === 'GET' || $endpoint['methods'] === 'DELETE') {
                 continue;
             }
-            $isProjectWork = str_starts_with($endpoint['route'], '/projects') || str_starts_with($endpoint['route'], '/tasks');
+            // WordPress build prompts are project work too.
+            $isProjectWork = str_starts_with($endpoint['route'], '/projects') || str_starts_with($endpoint['route'], '/tasks')
+                || str_starts_with($endpoint['route'], '/prompts') || str_ends_with($endpoint['route'], '/prompts');
             self::assertSame($isProjectWork, ($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
         }
     }

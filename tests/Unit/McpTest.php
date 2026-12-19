@@ -66,7 +66,7 @@ final class McpTest extends TestCase
     {
         $list = McpServer::handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']);
         $names = array_column($list['result']['tools'], 'name');
-        self::assertSame(['search_clients', 'get_client', 'list_research', 'get_research', 'start_research', 'submit_research'], $names);
+        self::assertSame(['search_clients', 'get_client', 'list_research', 'get_research', 'get_build_prompt', 'start_research', 'submit_research'], $names);
         foreach (Tools::definitions() as $tool) {
             self::assertSame('object', $tool['inputSchema']['type']);
             self::assertStringNotContainsStringIgnoringCase('accept', $tool['name']);

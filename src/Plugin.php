@@ -18,6 +18,7 @@ use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\DiscoveryController;
 use ChickCRM\Rest\ProjectsController;
+use ChickCRM\Rest\PromptsController;
 use ChickCRM\Rest\ReportsController;
 use ChickCRM\Rest\ResearchController;
 use ChickCRM\Rest\TodayController;
@@ -72,6 +73,7 @@ final class Plugin
             (new ConnectionsController())->registerRoutes();
             (new ReportsController())->registerRoutes();
             (new DiscoveryController())->registerRoutes();
+            (new PromptsController())->registerRoutes();
         });
     }
 

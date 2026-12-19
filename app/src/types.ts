@@ -437,3 +437,31 @@ export interface DiscoveryForm {
   created_at: string;
   url?: string;
 }
+
+export interface PromptSection {
+  key: string;
+  title: string;
+  body: string;
+  edited: boolean;
+}
+
+export interface PromptSummary {
+  id: string;
+  client_id: string;
+  project_id: string | null;
+  version: number;
+  title: string;
+  status: 'draft' | 'final';
+  created_at: string;
+  updated_at: string;
+  finalized_at: string | null;
+  client_name: string | null;
+}
+
+export interface BuildPrompt extends PromptSummary {
+  sections: PromptSection[];
+  stale: string[];
+  facts_to_review: number;
+  full_text: string;
+  rebuilt?: string[];
+}
