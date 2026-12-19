@@ -5,6 +5,7 @@ import { can } from '../config';
 import { navigate } from '../router';
 import { ProjectsPanel } from './Projects';
 import { ClientResearchPanel } from './Research';
+import { ReportsPanel } from './Report';
 import {
   Activity,
   Client,
@@ -73,6 +74,7 @@ export function ClientDetail({ id }: { id: string }) {
         </div>
         <div className="ccrm-columns__side">
           <ClientResearchPanel clientId={id} clientName={c.display_name} />
+          <ReportsPanel clientId={id} />
           <DetailsPanel client={c as unknown as Record<string, unknown>} writable={writable} onSaved={() => { client.reload(); refreshTimeline(); }} />
         </div>
       </div>

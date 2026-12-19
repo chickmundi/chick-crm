@@ -225,6 +225,36 @@ try {
     }
 
 
+    // Research report: draft, edit, finalize, share, print.
+    $rc = $call('POST', '/clients', ['display_name' => 'Smoke Test Inc', 'default_currency' => 'CAD'])->get_data();
+    $call('POST', '/facts', ['subject_id' => $rc['id'], 'field_key' => 'business.description', 'value' => 'Smoke bakery <b>since</b> 1998']);
+    $r = $call('POST', '/clients/' . $rc['id'] . '/reports', ['language' => 'fr']);
+    $rep = $r->get_data();
+    $check('report: draft a French version 1', $r->get_status() === 201 && $rep['version'] === 1 && $rep['status'] === 'draft'
+        && str_starts_with($rep['title'], 'Rapport de recherche') && count($rep['sections']) === 10, $r->get_data());
+    $check('report: verified fact is cited', str_contains($rep['sections'][0]['body'], 'Smoke bakery since 1998 [1]') && count($rep['cited_sources']) === 1, $rep['sections'][0]);
+    $r = $call('PATCH', '/reports/' . $rep['id'], ['sections' => [['key' => 'notes', 'body' => "Call <b>x</b> Monday"]]]);
+    $notes = array_column($r->get_data()['sections'] ?? [], null, 'key')['notes'] ?? [];
+    $check('report: edit strips markup and marks edited', $r->get_status() === 200 && $notes['body'] === 'Call x Monday' && $notes['edited'] === true, $notes);
+    $check('report: rebuild keeps edited sections', $call('POST', '/reports/' . $rep['id'] . '/refresh')->get_status() === 200
+        && array_column($call('GET', '/reports/' . $rep['id'])->get_data()['sections'], null, 'key')['notes']['body'] === 'Call x Monday');
+    $check('report: a draft cannot be shared', $call('POST', '/reports/' . $rep['id'] . '/share')->get_status() === 422);
+    $check('report: finalize', $call('POST', '/reports/' . $rep['id'] . '/finalize')->get_data()['status'] === 'final');
+    $check('report: final cannot be edited', $call('PATCH', '/reports/' . $rep['id'], ['title' => 'X'])->get_status() === 422);
+    $r = $call('POST', '/reports/' . $rep['id'] . '/share');
+    $url = (string) ($r->get_data()['share_url'] ?? '');
+    $token = substr($url, strrpos($url, '/') + 1);
+    $check('report: share link works and only its hash is kept', $r->get_status() === 200 && $r->get_data()['shared'] === true
+        && (new \ChickCRM\Reports\ReportService())->forShareToken($token)['id'] === $rep['id']
+        && !str_contains((string) wp_json_encode($call('GET', '/reports/' . $rep['id'])->get_data()), $token), $r->get_data());
+    $html = \ChickCRM\Reports\ReportPage::render($call('GET', '/reports/' . $rep['id'])->get_data(), false, 'n');
+    $check('report: page renders escaped', str_contains($html, 'Smoke bakery since 1998') && !str_contains($html, '<b>') && str_contains($html, 'id="src-1"'));
+    $call('DELETE', '/reports/' . $rep['id'] . '/share');
+    $check('report: turned-off link stops working', (new \ChickCRM\Reports\ReportService())->forShareToken($token) === null);
+    $r = $call('POST', '/reports/' . $rep['id'] . '/copy');
+    $check('report: copy makes draft version 2', $r->get_status() === 201 && $r->get_data()['version'] === 2 && $r->get_data()['status'] === 'draft', $r->get_data());
+    $check('report: list shows both versions', count($call('GET', '/clients/' . $rc['id'] . '/reports')->get_data()) === 2);
+
     // Claude connection (OAuth + MCP), run in-process.
     $oauth = new \ChickCRM\Mcp\OAuth();
     [$st, $reg] = $oauth->register(['client_name' => 'Smoke Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);

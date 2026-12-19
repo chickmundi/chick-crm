@@ -14,6 +14,7 @@ import { Projects } from './screens/Projects';
 import { Today } from './screens/Today';
 import { Research } from './screens/Research';
 import { ResearchRunPage } from './screens/ResearchRun';
+import { ReportScreen } from './screens/Report';
 import './styles.css';
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
   const clientId = /^\/clients\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const projectId = /^\/projects\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const runId = /^\/research\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const reportId = /^\/research\/reports\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const section = NAV.find((n) => (n.path === '/' ? path === '/' : path.startsWith(n.path)));
 
   return (
@@ -62,7 +64,7 @@ function App() {
         ) : section?.path === '/projects' && can('ccrm_projects_read') ? (
           projectId ? <ProjectDetail key={projectId} id={projectId} /> : <Projects />
         ) : section?.path === '/research' && can('ccrm_clients_read') ? (
-          runId ? <ResearchRunPage key={runId} id={runId} /> : <Research />
+          reportId ? <ReportScreen key={reportId} id={reportId} /> : runId ? <ResearchRunPage key={runId} id={runId} /> : <Research />
         ) : section?.path === '/' ? (
           <Today />
         ) : section && can(section.capability) ? (
