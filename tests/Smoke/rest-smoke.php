@@ -184,6 +184,36 @@ try {
     $check('research run is complete-able', $call('PATCH', '/research/runs/' . $run['id'], ['status' => 'completed'])->get_data()['status'] === 'completed');
     $check('closed research refuses imports', $call('POST', '/research/runs/' . $run['id'] . '/import', ['answer' => $answer])->get_status() === 422);
 
+
+    // Website reader: read a real public site (chickservice.com) in background-sized steps, run synchronously here.
+    $r = $call('POST', '/research/runs', ['business_name' => 'Smoke Website Reader', 'website_url' => 'https://chickservice.com']);
+    $wrun = $r->get_data();
+    $check('a run with a website queues the reader', $r->get_status() === 201 && \ChickCRM\Website\Crawler::progress($wrun['id']) !== null, $r->get_data());
+    $r = $call('POST', '/research/runs/' . $wrun['id'] . '/website/read');
+    $check('a second read while one runs is refused', $r->get_status() === 422, $r->get_data());
+    $crawler = new \ChickCRM\Website\Crawler();
+    for ($i = 0; $i < 12 && \ChickCRM\Website\Crawler::progress($wrun['id']) !== null; $i++) {
+        $crawler->tick($wrun['id']);
+    }
+    $site = $call('GET', '/research/runs/' . $wrun['id'] . '/website')->get_data();
+    $pagesRead = (int) ($site['checks']['metrics']['pages_read'] ?? 0);
+    $check('the reader read pages and saved checks', $site['crawl']['step']['status'] === 'done' && $pagesRead >= 2 && count($site['pages']) === $pagesRead
+        && count($site['checks']['findings']['findings'] ?? []) >= 5, ['step' => $site['crawl']['step'], 'pages' => $pagesRead]);
+    WP_CLI::log('     ' . $pagesRead . ' pages, platforms: ' . implode(', ', $site['checks']['findings']['platforms'] ?? []) . ', counts: ' . wp_json_encode($site['checks']['metrics'] ?? null));
+    $siteFacts = $call('GET', '/clients/' . $wrun['client_id'] . '/facts', ['run_id' => $wrun['id']])->get_data();
+    $check('facts from the site point to a page on it', $siteFacts === [] || array_filter($siteFacts, static fn (array $f): bool => !str_contains((string) $f['source_url'], 'chickservice.com')) === [], count($siteFacts));
+    if (\ChickCRM\Website\PageSpeed::keySource() === null) {
+        $check('speed step says a key is needed', $site['pagespeed_configured'] === false && $site['speed_step']['status'] === 'skipped', $site['speed_step']);
+        $r = $call('PATCH', '/settings/integrations', ['pagespeed_key' => 'not a key']);
+        $check('a malformed PageSpeed key is refused', $r->get_status() === 422);
+        $fake = 'AIzaSmokeTest' . str_repeat('x', 26);
+        $r = $call('PATCH', '/settings/integrations', ['pagespeed_key' => $fake]);
+        $stored = (string) get_option(\ChickCRM\Website\PageSpeed::OPTION_KEY);
+        $check('the key is saved encrypted and never sent back', $r->get_status() === 200 && $r->get_data()['pagespeed']['configured'] === true
+            && !str_contains(wp_json_encode($r->get_data()), $fake) && $stored !== '' && !str_contains($stored, $fake), $r->get_data());
+        $check('the key can be removed', $call('PATCH', '/settings/integrations', ['pagespeed_key' => ''])->get_data()['pagespeed']['configured'] === false);
+    }
+
     // Two-step login (the user's meta is also cleared explicitly below, in case an object cache outlives the rollback)
     if (!$had2fa) {
     $r = $call('POST', '/me/two-factor/setup');

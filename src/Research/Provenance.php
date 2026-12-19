@@ -68,7 +68,7 @@ final class Provenance
     }
 
     /** Strips "www." and other leading labels down to name.tld, keeping common two-part endings like .co.uk or .qc.ca. */
-    private static function registrable(string $host): string
+    public static function registrable(string $host): string
     {
         $labels = explode('.', strtolower(trim($host, '.')));
         if (count($labels) < 2) {

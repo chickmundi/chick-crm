@@ -16,6 +16,7 @@ import {
   safeHref,
 } from '../types';
 import { RUN_STATUS } from './Research';
+import { WebsitePanel } from './WebsiteCheck';
 
 const STEP_LABELS: Record<string, string> = {
   identify: 'Find the business',
@@ -66,7 +67,7 @@ export function ResearchRunPage({ id }: { id: string }) {
 
       <ol className="ccrm-stages" aria-label="Research steps">
         {r.steps?.map((s) => (
-          <li key={s.step_key} className={s.status === 'done' ? 'is-done' : s.status === 'waiting' ? 'is-current' : ''} title={s.message ?? undefined}>
+          <li key={s.step_key} className={s.status === 'done' ? 'is-done' : s.status === 'waiting' || s.status === 'running' ? 'is-current' : ''} title={s.message ?? undefined}>
             {STEP_LABELS[s.step_key] ?? s.step_key}
           </li>
         ))}
@@ -74,6 +75,7 @@ export function ResearchRunPage({ id }: { id: string }) {
 
       {r.status === 'needs_pick' && canRun && <CandidatePicker run={r} onPicked={refresh} />}
       {!closed && canRun && r.status !== 'needs_pick' && <ManualMode run={r} onImported={refresh} />}
+      <WebsitePanel runId={r.id} canRun={canRun} closed={closed} onFinished={refresh} />
       <FactReview clientId={r.client_id} runId={r.id} tick={tick} />
       <CompetitorsPanel clientId={r.client_id} tick={tick} />
     </section>

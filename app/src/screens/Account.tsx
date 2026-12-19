@@ -31,6 +31,7 @@ export function Account({ forced, onChange }: { forced?: boolean; onChange?: () 
       {status.error && <p className="ccrm-error">{status.error}</p>}
       {status.data && <TwoFactorPanel status={status.data} onChange={refresh} />}
       {can('ccrm_settings_manage') && status.data && <SiteSecurityPanel myStatus={status.data} />}
+      {can('ccrm_settings_manage') && <IntegrationsPanel />}
     </section>
   );
 }
@@ -193,4 +194,57 @@ function qrDataUrl(text: string): string {
   qr.addData(text);
   qr.make();
   return qr.createDataURL(5, 4);
+}
+
+interface Integrations {
+  pagespeed: { configured: boolean; source: 'constant' | 'settings' | null };
+}
+
+/** Free service keys. A saved key is never shown again: the CRM only says whether one is set. */
+function IntegrationsPanel() {
+  const settings = useLoad(() => get<Integrations>('settings/integrations'), []);
+  const [key, setKey] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  async function save(value: string) {
+    setError(null);
+    setSaved(false);
+    try {
+      await send('PATCH', 'settings/integrations', { pagespeed_key: value });
+      setKey('');
+      setSaved(true);
+      settings.reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? (e.fields.pagespeed_key ?? e.message) : 'Could not save.');
+    }
+  }
+
+  const ps = settings.data?.pagespeed;
+  return (
+    <Panel title="Free services">
+      <h3 className="ccrm-subhead">Google PageSpeed key</h3>
+      <p className="ccrm-muted ccrm-small">
+        Used to measure a prospect's website speed. It is free: in Google Cloud Console, create an API key and enable
+        the "PageSpeed Insights API". The key stays on the server, encrypted, and is never shown again.
+      </p>
+      {ps && (
+        <p className="ccrm-small">
+          {ps.source === 'constant' && 'A key is set in wp-config.php.'}
+          {ps.source === 'settings' && 'A key is saved.'}
+          {ps.source === null && 'No key yet: speed scores are off.'}
+        </p>
+      )}
+      {ps && ps.source !== 'constant' && (
+        <form className="ccrm-form__row" onSubmit={(e: FormEvent) => { e.preventDefault(); void save(key.trim()); }}>
+          <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)}
+            placeholder={ps.configured ? 'Paste a new key to replace it' : 'Paste the key'} aria-label="Google PageSpeed key" />
+          <button type="submit" className="ccrm-button ccrm-button--primary" disabled={key.trim() === ''}>Save key</button>
+          {ps.configured && <button type="button" className="ccrm-button" onClick={() => void save('')}>Remove key</button>}
+        </form>
+      )}
+      {saved && <p className="ccrm-small" role="status">Saved.</p>}
+      {error && <p className="ccrm-error">{error}</p>}
+    </Panel>
+  );
 }

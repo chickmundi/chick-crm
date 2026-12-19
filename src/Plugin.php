@@ -15,9 +15,12 @@ use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\ProjectsController;
 use ChickCRM\Rest\ResearchController;
 use ChickCRM\Rest\TodayController;
+use ChickCRM\Rest\WebsiteController;
 use ChickCRM\Security\Hardening;
 use ChickCRM\Security\HostGuard;
 use ChickCRM\Security\LoginFlow;
+use ChickCRM\Website\Crawler;
+use ChickCRM\Website\PageSpeed;
 
 /**
  * Wires the modules together. Each module registers its own hooks.
@@ -44,6 +47,8 @@ final class Plugin
         (new LoginFlow())->register();
         add_filter('rest_pre_dispatch', [AccountController::class, 'gate'], 10, 3);
         (new AppPage())->register();
+        (new Crawler())->register();
+        (new PageSpeed())->register();
 
         add_action('rest_api_init', static function (): void {
             (new ClientsController())->registerRoutes();
@@ -54,6 +59,7 @@ final class Plugin
             (new TodayController())->registerRoutes();
             (new AccountController())->registerRoutes();
             (new ResearchController())->registerRoutes();
+            (new WebsiteController())->registerRoutes();
         });
     }
 
