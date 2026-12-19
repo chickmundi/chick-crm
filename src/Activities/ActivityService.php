@@ -11,6 +11,7 @@ use ChickCRM\Core\NotFoundException;
 use ChickCRM\Core\Uuid;
 use ChickCRM\Core\ValidationException;
 use ChickCRM\Deals\DealRepository;
+use ChickCRM\Projects\ProjectRepository;
 
 /**
  * The timeline: entries people log (notes, calls, meetings) and entries the CRM writes itself
@@ -102,6 +103,7 @@ final class ActivityService
             'client' => new ClientRepository(),
             'deal' => new DealRepository(),
             'contact' => new ContactRepository(),
+            'project' => new ProjectRepository(),
             default => null,
         };
         if ($repository === null || !Uuid::isValid($id)) {

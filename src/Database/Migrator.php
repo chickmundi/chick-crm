@@ -7,6 +7,7 @@ namespace ChickCRM\Database;
 use ChickCRM\Database\Migrations\Migration;
 use ChickCRM\Database\Migrations\M0001Core;
 use ChickCRM\Database\Migrations\M0002Deals;
+use ChickCRM\Database\Migrations\M0003Projects;
 use ChickCRM\Database\Migrations\SeedsData;
 
 /**
@@ -23,6 +24,7 @@ final class Migrator
         return [
             M0001Core::class,
             M0002Deals::class,
+            M0003Projects::class,
         ];
     }
 

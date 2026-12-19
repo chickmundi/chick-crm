@@ -141,4 +141,21 @@ final class DealRepository extends Repository
             $wpdb->update($this->table(), ['position' => $index], ['id' => $id]);
         }
     }
+
+    /** @return list<array<string, mixed>> Open deals expected to close on or before $date. */
+    public function closingBy(string $date, int $limit): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT d.*, c.display_name AS client_name FROM {$this->table()} d
+             INNER JOIN {$wpdb->prefix}ccrm_stages s ON s.id = d.stage_id AND s.kind = 'open'
+             LEFT JOIN {$wpdb->prefix}ccrm_clients c ON c.id = d.client_id
+             WHERE d.archived_at IS NULL AND d.expected_close IS NOT NULL AND d.expected_close <= %s
+             ORDER BY d.expected_close ASC LIMIT %d",
+            $date,
+            $limit
+        ), ARRAY_A);
+
+        return $this->hydrateAll($rows);
+    }
 }

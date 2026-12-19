@@ -92,6 +92,45 @@ try {
     $r = $call('DELETE', '/clients/' . $client['id'] . '/contacts/' . $contact['id']);
     $check('unlink contact', $r->get_status() === 200, $r->get_data());
 
+    // Projects and tasks
+    $r = $call('POST', '/deals', ['client_id' => $client['id'], 'title' => 'Website build', 'value' => '3000']);
+    $deal2 = $r->get_data();
+    $types = array_column($call('GET', '/project-types')->get_data(), null, 'key');
+    $check('four project types are seeded', count($types) === 4 && isset($types['business_website']), array_keys($types));
+    $template = $types['business_website']['template'];
+
+    $r = $call('POST', '/projects', ['deal_id' => $deal2['id'], 'type_id' => $types['business_website']['id'], 'start_date' => '2027-01-04']);
+    $project = $r->get_data();
+    $check('start project from a deal', $r->get_status() === 201 && $project['client_id'] === $client['id']
+        && $project['name'] === 'Website build' && $project['budget']['amount_minor'] === 300000
+        && count($project['stages']) === count($template['stages']), $project);
+
+    $tasks = $call('GET', '/projects/' . $project['id'] . '/tasks')->get_data();
+    $first = $tasks[0] ?? [];
+    $check('template tasks are created, dated and assigned', count($tasks) === count($template['tasks'])
+        && $first['due_date'] === gmdate('Y-m-d', strtotime('2027-01-04 +' . $template['tasks'][0]['offset_days'] . ' days'))
+        && $first['assignee_id'] === $userId, $first);
+    $check('client stage becomes active project', $call('GET', '/clients/' . $client['id'])->get_data()['lifecycle_stage'] === 'active_project');
+
+    $r = $call('POST', '/tasks/' . $first['id'] . '/move', ['status' => 'done']);
+    $check('complete a task', $r->get_status() === 200 && $r->get_data()['completed_at'] !== null, $r->get_data());
+    $check('project progress updates', $call('GET', '/projects/' . $project['id'])->get_data()['progress_pct'] > 0);
+
+    $r = $call('POST', '/tasks', ['project_id' => $project['id'], 'title' => 'Collect logo files', 'due_date' => '2027-01-05', 'assignee_id' => $userId]);
+    $check('add a task', $r->get_status() === 201, $r->get_data());
+    $r = $call('POST', '/tasks', ['project_id' => $project['id'], 'title' => 'Bad assignee', 'assignee_id' => 999999]);
+    $check('assignee without CRM access is refused', $r->get_status() === 422, $r->get_data());
+    $r = $call('PATCH', '/projects/' . $project['id'], ['due_date' => '2026-01-01']);
+    $check('due date before start is refused', $r->get_status() === 422, $r->get_data());
+
+    $today = $call('GET', '/today', ['date' => '2027-01-05'])->get_data();
+    $todayTitles = array_column($today['today'], 'title');
+    $check('today view lists my tasks due today', in_array('Collect logo files', $todayTitles, true), $todayTitles);
+
+    $projectKinds = array_column($call('GET', '/projects/' . $project['id'] . '/timeline')->get_data(), 'kind');
+    $check('project timeline records creation and done tasks', in_array('project_created', $projectKinds, true)
+        && in_array('task_done', $projectKinds, true), $projectKinds);
+
     $audit = (int) $wpdb->get_var($wpdb->prepare(
         "SELECT COUNT(*) FROM {$wpdb->prefix}ccrm_audit_log WHERE actor_id = %d AND created_at >= %s",
         $userId,
