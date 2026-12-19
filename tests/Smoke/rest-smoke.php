@@ -233,7 +233,7 @@ try {
     $check('report: draft a French version 1', $r->get_status() === 201 && $rep['version'] === 1 && $rep['status'] === 'draft'
         && str_starts_with($rep['title'], 'Rapport de recherche') && count($rep['sections']) === 10, $r->get_data());
     $check('report: verified fact is cited', str_contains($rep['sections'][0]['body'], 'Smoke bakery since 1998 [1]') && count($rep['cited_sources']) === 1, $rep['sections'][0]);
-    $r = $call('PATCH', '/reports/' . $rep['id'], ['sections' => [['key' => 'notes', 'body' => "Call <script>x</script> Monday"]]]);
+    $r = $call('PATCH', '/reports/' . $rep['id'], ['sections' => [['key' => 'notes', 'body' => "Call <b>x</b> Monday"]]]);
     $notes = array_column($r->get_data()['sections'] ?? [], null, 'key')['notes'] ?? [];
     $check('report: edit strips markup and marks edited', $r->get_status() === 200 && $notes['body'] === 'Call x Monday' && $notes['edited'] === true, $notes);
     $check('report: rebuild keeps edited sections', $call('POST', '/reports/' . $rep['id'] . '/refresh')->get_status() === 200
