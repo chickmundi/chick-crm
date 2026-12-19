@@ -465,3 +465,107 @@ export interface BuildPrompt extends PromptSummary {
   full_text: string;
   rebuilt?: string[];
 }
+
+export type FinanceKind = 'quote' | 'invoice';
+
+export interface FinanceLine {
+  description: string;
+  quantity: string;
+  unit_price: string;
+  unit_price_minor: number;
+  taxable: boolean;
+  total_minor: number;
+  total: string;
+}
+
+export interface FinanceTax {
+  key: string;
+  name: string;
+  rate: number;
+  rate_text: string;
+  base_minor: number;
+  amount_minor: number;
+}
+
+export interface FinanceDocSummary {
+  id: string;
+  kind: FinanceKind;
+  number: string | null;
+  client_id: string;
+  client_name?: string | null;
+  project_id: string | null;
+  quote_id: string | null;
+  status: 'draft' | 'sent' | 'accepted' | 'declined' | 'issued' | 'paid' | 'void';
+  language: 'fr' | 'en';
+  currency: 'CAD' | 'USD' | 'XAF';
+  title: string | null;
+  issue_date: string | null;
+  due_date: string | null;
+  subtotal: string;
+  tax: string;
+  total: string;
+  paid: string;
+  balance: string;
+  balance_minor: number;
+  total_minor: number;
+  overdue: boolean;
+  days_overdue: number;
+  expired: boolean;
+  created_at: string;
+}
+
+export interface FinancePayment {
+  id: string;
+  amount: string;
+  amount_minor: number;
+  currency: string;
+  paid_on: string;
+  method: string;
+  reference: string | null;
+  note: string | null;
+  voided_at: string | null;
+}
+
+export interface FinanceDoc extends FinanceDocSummary {
+  tax_code: string;
+  lines: FinanceLine[];
+  taxes: FinanceTax[];
+  notes: string | null;
+  terms: string | null;
+  void_reason: string | null;
+  payments: FinancePayment[];
+  quote_number: string | null;
+  invoice_id: string | null;
+  print_url: string;
+}
+
+export interface FinanceList {
+  documents: FinanceDocSummary[];
+  outstanding: { currency: string; balance: string; overdue: string; invoices: number; overdue_invoices: number }[];
+}
+
+export interface FinanceMeta {
+  tax_codes: { code: string; label: string }[];
+  payment_methods: string[];
+  default_tax_code: string;
+  ready: boolean;
+  has_gst_number: boolean;
+  has_qst_number: boolean;
+}
+
+export interface FinanceSettings {
+  business_name: string;
+  address: string;
+  email: string;
+  phone: string;
+  website: string;
+  gst_number: string;
+  qst_number: string;
+  payment_instructions: string;
+  terms: string;
+  payment_terms_days: number;
+  quote_valid_days: number;
+  quote_prefix: string;
+  invoice_prefix: string;
+  default_tax_code: string;
+}

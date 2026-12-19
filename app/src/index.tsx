@@ -16,6 +16,7 @@ import { Research } from './screens/Research';
 import { ResearchRunPage } from './screens/ResearchRun';
 import { ReportScreen } from './screens/Report';
 import { PromptScreen, PromptsScreen } from './screens/Prompts';
+import { FinanceDocScreen, FinanceScreen } from './screens/Finance';
 import './styles.css';
 
 function App() {
@@ -27,6 +28,7 @@ function App() {
   const runId = /^\/research\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const reportId = /^\/research\/reports\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const promptId = /^\/prompts\/([0-9a-f-]{36})$/i.exec(path)?.[1];
+  const financeId = /^\/finance\/([0-9a-f-]{36})$/i.exec(path)?.[1];
   const section = NAV.find((n) => (n.path === '/' ? path === '/' : path.startsWith(n.path)));
 
   return (
@@ -69,6 +71,8 @@ function App() {
           reportId ? <ReportScreen key={reportId} id={reportId} /> : runId ? <ResearchRunPage key={runId} id={runId} /> : <Research />
         ) : section?.path === '/prompts' && can('ccrm_projects_read') && can('ccrm_clients_read') ? (
           promptId ? <PromptScreen key={promptId} id={promptId} /> : <PromptsScreen />
+        ) : section?.path === '/finance' && can('ccrm_finance_read') ? (
+          financeId ? <FinanceDocScreen key={financeId} id={financeId} /> : <FinanceScreen />
         ) : section?.path === '/' ? (
           <Today />
         ) : section && can(section.capability) ? (

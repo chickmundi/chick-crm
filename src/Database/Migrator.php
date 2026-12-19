@@ -15,6 +15,7 @@ use ChickCRM\Database\Migrations\M0007OAuth;
 use ChickCRM\Database\Migrations\M0008Reports;
 use ChickCRM\Database\Migrations\M0009Discovery;
 use ChickCRM\Database\Migrations\M0010BuildPrompts;
+use ChickCRM\Database\Migrations\M0011Finance;
 use ChickCRM\Database\Migrations\SeedsData;
 
 /**
@@ -39,6 +40,7 @@ final class Migrator
             M0008Reports::class,
             M0009Discovery::class,
             M0010BuildPrompts::class,
+            M0011Finance::class,
         ];
     }
 
@@ -65,6 +67,13 @@ final class Migrator
             $migration = new $class();
             foreach ($migration->statements($prefix, $charset) as $sql) {
                 dbDelta($sql);
+                // dbDelta does not report failures: check the table is really there before moving on,
+                // so a failed migration is retried on the next page load instead of being skipped.
+                if (preg_match('/^\\s*CREATE TABLE\\s+(\\S+)/i', $sql, $m) === 1
+                    && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $m[1])) !== $m[1]) {
+                    error_log(sprintf('Chick CRM: migration %s could not create %s: %s', $class::VERSION, $m[1], $wpdb->last_error));
+                    return;
+                }
             }
             if ($migration instanceof SeedsData) {
                 $migration->seed($wpdb, $prefix);

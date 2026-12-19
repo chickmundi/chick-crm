@@ -1,3 +1,4 @@
+import { FinanceSettingsPanel } from './Finance';
 import qrcode from 'qrcode-generator';
 import { FormEvent, useState } from 'react';
 import { ApiError, get, send } from '../api';
@@ -32,6 +33,7 @@ export function Account({ forced, onChange }: { forced?: boolean; onChange?: () 
       {status.data && <TwoFactorPanel status={status.data} onChange={refresh} />}
       {can('ccrm_settings_manage') && status.data && <SiteSecurityPanel myStatus={status.data} />}
       <ClaudePanel />
+      {can('ccrm_settings_manage') && <FinanceSettingsPanel />}
       {can('ccrm_settings_manage') && <IntegrationsPanel />}
     </section>
   );
