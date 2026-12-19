@@ -277,7 +277,7 @@ try {
     }
     $saved = $ds->submit($form, ['q' => ['contact.email' => 'Hello@Smoke.test', 'business.services' => "Bread\nCakes", 'social' => 'instagram.com/smoketest',
         'project.features' => ['Réservation en ligne']], 'other' => ['project.features' => 'Cartes-cadeaux']]);
-    $pending = $call('GET', '/clients/' . $dc['id'] . '/facts?status=unverified')->get_data();
+    $pending = (new \ChickCRM\Research\FactRepository())->forSubject('client', $dc['id'], ['unverified']);
     $wizard = array_filter($pending, static fn (array $f): bool => $f['source_type'] === 'wizard');
     $check('discovery: answers wait for review as client facts', $saved === 6 && count($wizard) === 6
         && in_array('hello@smoke.test', array_column($wizard, 'value'), true) && in_array('https://instagram.com/smoketest', array_column($wizard, 'value'), true), [$saved, array_column($pending, 'value')]);
