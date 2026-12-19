@@ -13,6 +13,7 @@ use ChickCRM\Rest\ClientsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\ProjectsController;
+use ChickCRM\Rest\ResearchController;
 use ChickCRM\Rest\TodayController;
 use ChickCRM\Security\Hardening;
 use ChickCRM\Security\HostGuard;
@@ -52,6 +53,7 @@ final class Plugin
             (new ProjectsController())->registerRoutes();
             (new TodayController())->registerRoutes();
             (new AccountController())->registerRoutes();
+            (new ResearchController())->registerRoutes();
         });
     }
 

@@ -229,3 +229,105 @@ export function formatDate(ymd: string | null): string {
 export function label(key: string): string {
   return stageLabel(key);
 }
+
+export interface ResearchStep {
+  step_key: string;
+  status: 'pending' | 'running' | 'waiting' | 'done' | 'failed' | 'skipped';
+  message: string | null;
+}
+
+export interface BusinessCandidate {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  website_url: string | null;
+  maps_url: string | null;
+  source_url: string | null;
+  note: string | null;
+}
+
+export interface ResearchRun {
+  id: string;
+  client_id: string;
+  client_name?: string | null;
+  query_name: string;
+  query_location: string | null;
+  website_url: string | null;
+  status: 'identifying' | 'needs_pick' | 'researching' | 'review' | 'completed' | 'cancelled';
+  mode: string;
+  chosen_candidate_id: string | null;
+  created_at: string;
+  facts_to_review?: number;
+  facts_verified?: number;
+  steps?: ResearchStep[];
+  candidates?: BusinessCandidate[];
+  prompt?: string;
+}
+
+export interface Fact {
+  id: string;
+  subject_id: string;
+  run_id: string | null;
+  field_key: string;
+  label: string;
+  group: string;
+  value: string;
+  source_type: 'web_page' | 'places' | 'pagespeed' | 'upload' | 'wizard' | 'user' | 'ai';
+  source_url: string | null;
+  evidence_quote: string | null;
+  confidence: 'high' | 'medium' | 'low';
+  status: 'unverified' | 'verified' | 'ai_assumption' | 'needs_confirmation' | 'rejected';
+  accepted_at: string | null;
+  created_at: string;
+}
+
+export interface FactField {
+  key: string;
+  label: string;
+  group: string;
+  kind: string;
+  multi: boolean;
+  client_field: string | null;
+}
+
+export interface Competitor {
+  id: string;
+  name: string;
+  website_url: string | null;
+  reason: string | null;
+  source_url: string | null;
+  status: 'suggested' | 'accepted' | 'removed';
+}
+
+export interface ImportSummary {
+  facts_added: number;
+  duplicates: number;
+  candidates: number;
+  competitors_added: number;
+  skipped: string[];
+  run: ResearchRun;
+}
+
+export const FACT_STATUS_LABELS: Record<Fact['status'], string> = {
+  unverified: 'To review',
+  verified: 'Verified',
+  ai_assumption: 'AI assumption',
+  needs_confirmation: 'Ask the client',
+  rejected: 'Rejected',
+};
+
+/** Host name of a link, for showing where a fact came from. */
+export function hostOf(url: string | null): string {
+  if (!url) return '';
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+/** Only http(s) links from research are ever made clickable. */
+export function safeHref(url: string | null): string | undefined {
+  return url && /^https?:\/\//i.test(url) ? url : undefined;
+}

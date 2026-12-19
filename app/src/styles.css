@@ -153,3 +153,29 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 .ccrm-steps { margin: 0.5rem 0; padding-left: 1.2rem; }
 .ccrm-codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 0.3rem 2rem; font-size: 1rem; }
 .ccrm-badge--ok { background: #e3f4e8; color: #17603a; }
+
+/* Research */
+.ccrm-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
+.ccrm-candidate { border: 1px solid var(--ccrm-border); border-radius: 6px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.ccrm-candidate .ccrm-button { margin-top: auto; align-self: flex-start; }
+.ccrm-prompt { white-space: pre-wrap; font-size: 0.8rem; max-height: 300px; overflow: auto; background: var(--ccrm-bg); padding: 0.75rem; border-radius: 6px; }
+.ccrm-answer { width: 100%; font: 0.85rem ui-monospace, monospace; margin-top: 0.4rem; }
+.ccrm-fact { align-items: flex-start; }
+.ccrm-fact__head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.ccrm-fact__value { font-weight: 600; margin: 0.15rem 0; word-break: break-word; }
+.ccrm-fact__actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 240px; }
+.ccrm-evidence { margin: 0.25rem 0; padding: 0.2rem 0.6rem; border-left: 3px solid var(--ccrm-border); color: var(--ccrm-muted); font-size: 0.85rem; font-style: italic; }
+.ccrm-conf--high { background: #e3f4e8; color: #17603a; }
+.ccrm-conf--medium { background: #fdf2dc; color: #8a5a00; }
+.ccrm-conf--low { background: #f6e3e1; color: #9b2c1f; }
+.ccrm-fact--verified { background: #e3f4e8; color: #17603a; }
+.ccrm-fact--ai_assumption { background: #ede7f8; color: #5b3f99; }
+.ccrm-fact--needs_confirmation { background: #fdf2dc; color: #8a5a00; }
+.ccrm-fact--rejected { text-decoration: line-through; }
+.ccrm-run--review, .ccrm-run--needs_pick { background: #fdf2dc; color: #8a5a00; }
+.ccrm-run--completed { background: #e3f4e8; color: #17603a; }
+.ccrm-facts { margin: 0.5rem 0 0; font-size: 0.9rem; }
+.ccrm-facts > div { display: grid; grid-template-columns: 40% 1fr; gap: 0.5rem; padding: 0.25rem 0; border-top: 1px solid var(--ccrm-border); }
+.ccrm-facts dt { color: var(--ccrm-muted); }
+.ccrm-facts dd { margin: 0; word-break: break-word; }
+.ccrm-screen__header .ccrm-badge { align-self: center; }
