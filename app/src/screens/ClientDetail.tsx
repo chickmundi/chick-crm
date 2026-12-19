@@ -8,6 +8,7 @@ import { ClientResearchPanel } from './Research';
 import { ReportsPanel } from './Report';
 import { DiscoveryPanel } from './Discovery';
 import { PromptsPanel } from './Prompts';
+import { FinancePanel } from './Finance';
 import {
   Activity,
   Client,
@@ -77,6 +78,7 @@ export function ClientDetail({ id }: { id: string }) {
         </div>
         <div className="ccrm-columns__side">
           <ClientResearchPanel clientId={id} clientName={c.display_name} />
+          {can('ccrm_finance_read') && <FinancePanel clientId={id} />}
           <ReportsPanel clientId={id} />
           {can('ccrm_projects_read') && <PromptsPanel clientId={id} />}
           <DetailsPanel client={c as unknown as Record<string, unknown>} writable={writable} onSaved={() => { client.reload(); refreshTimeline(); }} />

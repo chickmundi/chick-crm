@@ -17,6 +17,8 @@ use ChickCRM\Rest\ConnectionsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\DiscoveryController;
+use ChickCRM\Rest\FinanceController;
+use ChickCRM\Finance\PrintPage as FinancePrintPage;
 use ChickCRM\Rest\ProjectsController;
 use ChickCRM\Rest\PromptsController;
 use ChickCRM\Rest\ReportsController;
@@ -57,6 +59,7 @@ final class Plugin
         (new McpRouter())->register();
         (new ReportPage())->register();
         (new DiscoveryFormPage())->register();
+        (new FinancePrintPage())->register();
         (new Crawler())->register();
         (new PageSpeed())->register();
 
@@ -73,6 +76,7 @@ final class Plugin
             (new ConnectionsController())->registerRoutes();
             (new ReportsController())->registerRoutes();
             (new DiscoveryController())->registerRoutes();
+            (new FinanceController())->registerRoutes();
             (new PromptsController())->registerRoutes();
         });
     }

@@ -313,6 +313,45 @@ try {
     $latest = (new \ChickCRM\Prompts\PromptService())->latestFor($dc['id']);
     $check('prompt: Claude gets the final version first', $latest !== null && $latest['id'] === $bp['id']);
 
+    // Quotes and invoices: Quebec taxes, numbering on send/issue only, locked once issued, payments.
+    $r = $call('PATCH', '/settings/finance', ['business_name' => 'Smoke Agency', 'gst_number' => '123456789RT0001', 'qst_number' => '1234567890TQ0001', 'quote_prefix' => 'SMQ', 'invoice_prefix' => 'SMI', 'payment_terms_days' => 30]);
+    $check('finance: settings saved', $r->get_status() === 200 && $r->get_data()['invoice_prefix'] === 'SMI', $r->get_data());
+    $r = $call('POST', '/clients/' . $dc['id'] . '/finance', ['kind' => 'quote', 'currency' => 'CAD', 'tax_code' => 'gst_qst', 'title' => 'Website',
+        'lines' => [['description' => 'Design', 'quantity' => '1', 'unit_price' => '1000'], ['description' => 'Domain', 'quantity' => '1', 'unit_price' => '20', 'taxable' => false]]]);
+    $q = $r->get_data();
+    $check('finance: quote draft with GST and QST on taxable lines', $r->get_status() === 201 && $q['total'] === '1169.75' && $q['number'] === null, $q['total'] ?? $q);
+    $r = $call('POST', '/finance/documents/' . $q['id'] . '/issue');
+    $check('finance: sending needs confirmation', $r->get_status() === 422);
+    $q = $call('POST', '/finance/documents/' . $q['id'] . '/issue', ['confirm' => true])->get_data();
+    $check('finance: sent quote gets its number', $q['status'] === 'sent' && preg_match('/^SMQ-\d{4}-0001$/', (string) $q['number']) === 1 && $q['seller']['business_name'] === 'Smoke Agency', $q['number'] ?? $q);
+    $r = $call('PATCH', '/finance/documents/' . $q['id'], ['title' => 'Changed']);
+    $check('finance: a sent quote is locked', $r->get_status() === 422, $r->get_status());
+    $call('POST', '/finance/documents/' . $q['id'] . '/accept');
+    $r = $call('POST', '/finance/documents/' . $q['id'] . '/invoice');
+    $inv = $r->get_data();
+    $check('finance: accepted quote becomes a draft invoice', $r->get_status() === 201 && $inv['kind'] === 'invoice' && $inv['quote_id'] === $q['id'] && $inv['total'] === '1169.75', $inv);
+    $check('finance: only one invoice per quote', $call('POST', '/finance/documents/' . $q['id'] . '/invoice')->get_status() === 422);
+    $inv = $call('POST', '/finance/documents/' . $inv['id'] . '/issue', ['confirm' => true])->get_data();
+    $check('finance: issued invoice is numbered and due in 30 days', $inv['status'] === 'issued' && preg_match('/^SMI-\d{4}-0001$/', (string) $inv['number']) === 1
+        && $inv['due_date'] === gmdate('Y-m-d', (int) strtotime(wp_date('Y-m-d') . ' +30 days')), [$inv['number'] ?? null, $inv['due_date'] ?? null]);
+    $r = $call('POST', '/finance/documents/' . $inv['id'] . '/payments', ['amount' => '2000', 'paid_on' => wp_date('Y-m-d'), 'method' => 'etransfer']);
+    $check('finance: no payment above the balance', $r->get_status() === 422);
+    $call('POST', '/finance/documents/' . $inv['id'] . '/payments', ['amount' => '169.75', 'paid_on' => wp_date('Y-m-d'), 'method' => 'etransfer']);
+    $inv = $call('POST', '/finance/documents/' . $inv['id'] . '/payments', ['amount' => '1000.00', 'paid_on' => wp_date('Y-m-d'), 'method' => 'cheque', 'reference' => '#12'])->get_data();
+    $check('finance: paid in full', $inv['status'] === 'paid' && $inv['balance'] === '0.00' && count($inv['payments']) === 2, [$inv['status'], $inv['balance']]);
+    $check('finance: a paid invoice cannot be voided', $call('POST', '/finance/documents/' . $inv['id'] . '/void', ['reason' => 'x', 'confirm' => true])->get_status() === 422);
+    $inv = $call('POST', '/finance/payments/' . $inv['payments'][1]['id'] . '/void')->get_data();
+    $check('finance: cancelling a payment reopens the balance', $inv['status'] === 'issued' && $inv['balance'] === '1000.00', [$inv['status'], $inv['balance']]);
+    $owed = $call('GET', '/finance/documents')->get_data()['outstanding'];
+    $check('finance: money owed is summed per currency', in_array('CAD', array_column($owed, 'currency'), true), $owed);
+    $r = $call('POST', '/clients/' . $dc['id'] . '/finance', ['kind' => 'invoice', 'currency' => 'XAF', 'tax_code' => 'gst']);
+    $check('finance: no Canadian tax on XAF', $r->get_status() === 422, $r->get_status());
+    $x = $call('POST', '/clients/' . $dc['id'] . '/finance', ['kind' => 'invoice', 'currency' => 'XAF', 'lines' => [['description' => 'Site', 'quantity' => 1, 'unit_price' => '450000']]])->get_data();
+    $check('finance: XAF has no decimals', ($x['total'] ?? null) === '450000', $x);
+    $check('finance: a draft can be discarded', $call('POST', '/finance/documents/' . $x['id'] . '/discard')->get_status() === 200 && $call('GET', '/finance/documents/' . $x['id'])->get_status() === 404);
+    $html = \ChickCRM\Finance\PrintPage::render($inv + ['seller' => $inv['seller'], 'buyer' => $inv['buyer']]);
+    $check('finance: printed invoice shows number and QST number', str_contains($html, (string) $inv['number']) && str_contains($html, '1234567890TQ0001'));
+
     // Claude connection (OAuth + MCP), run in-process.
     $oauth = new \ChickCRM\Mcp\OAuth();
     [$st, $reg] = $oauth->register(['client_name' => 'Smoke Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);

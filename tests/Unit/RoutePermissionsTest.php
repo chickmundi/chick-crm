@@ -12,6 +12,7 @@ use ChickCRM\Rest\ConnectionsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\DiscoveryController;
+use ChickCRM\Rest\FinanceController;
 use ChickCRM\Rest\ProjectsController;
 use ChickCRM\Rest\PromptsController;
 use ChickCRM\Rest\ReportsController;
@@ -52,6 +53,7 @@ final class RoutePermissionsTest extends TestCase
         (new ReportsController())->registerRoutes();
         (new DiscoveryController())->registerRoutes();
         (new PromptsController())->registerRoutes();
+        (new FinanceController())->registerRoutes();
 
         foreach ($GLOBALS['ccrm_test_routes'] as $route) {
             if (str_starts_with($route['route'], '/me/')) {
@@ -139,8 +141,8 @@ final class RoutePermissionsTest extends TestCase
     {
         $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_readonly'][1];
         foreach (self::$endpoints as $endpoint) {
-            // Settings are for the owner only, even to read.
-            $isRead = $endpoint['methods'] === 'GET' && !str_starts_with($endpoint['route'], '/settings');
+            // Settings are for the owner only, even to read; money needs finance access.
+            $isRead = $endpoint['methods'] === 'GET' && !str_starts_with($endpoint['route'], '/settings') && !self::isFinance($endpoint['route']);
             self::assertSame($isRead, ($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
         }
     }
@@ -159,14 +161,30 @@ final class RoutePermissionsTest extends TestCase
         }
     }
 
-    public function testAccountantCannotChangeClientRecords(): void
+    public function testAccountantCanOnlyChangeFinance(): void
     {
         $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_accountant'][1];
         foreach (self::$endpoints as $endpoint) {
             if ($endpoint['methods'] !== 'GET') {
-                self::assertFalse(($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
+                self::assertSame(self::isFinance($endpoint['route']), ($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
             }
         }
+    }
+
+    public function testManagerCanReadButNotChangeMoney(): void
+    {
+        $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_manager'][1];
+        foreach (self::$endpoints as $endpoint) {
+            if (self::isFinance($endpoint['route'])) {
+                self::assertSame($endpoint['methods'] === 'GET', ($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
+            }
+        }
+    }
+
+    private static function isFinance(string $route): bool
+    {
+        // /settings/finance is owner-only, like every setting.
+        return str_starts_with($route, '/finance') || (str_starts_with($route, '/clients/') && str_ends_with($route, '/finance'));
     }
 
     public function testOnlyRolesWithDeleteCanArchive(): void

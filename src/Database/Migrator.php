@@ -15,6 +15,7 @@ use ChickCRM\Database\Migrations\M0007OAuth;
 use ChickCRM\Database\Migrations\M0008Reports;
 use ChickCRM\Database\Migrations\M0009Discovery;
 use ChickCRM\Database\Migrations\M0010BuildPrompts;
+use ChickCRM\Database\Migrations\M0011Finance;
 use ChickCRM\Database\Migrations\SeedsData;
 
 /**
@@ -39,6 +40,7 @@ final class Migrator
             M0008Reports::class,
             M0009Discovery::class,
             M0010BuildPrompts::class,
+            M0011Finance::class,
         ];
     }
 
