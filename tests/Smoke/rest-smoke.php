@@ -224,6 +224,44 @@ try {
         $call('PATCH', '/settings/integrations', ['places_key' => '']);
     }
 
+
+    // Claude connection (OAuth + MCP), run in-process.
+    $oauth = new \ChickCRM\Mcp\OAuth();
+    [$st, $reg] = $oauth->register(['client_name' => 'Smoke Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);
+    $check('Claude can register itself', $st === 201 && str_starts_with($reg['client_id'], 'ccrm_'), $reg);
+    [$st] = $oauth->register(['redirect_uris' => ['https://evil.example/cb']]);
+    $check('other return addresses are refused', $st === 400);
+    $verifier = wp_generate_password(64, false);
+    $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+    $req = $oauth->checkAuthorizeRequest(['response_type' => 'code', 'client_id' => $reg['client_id'], 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback',
+        'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'state' => 'abc', 'resource' => \ChickCRM\Mcp\OAuth::resource()]);
+    $check('a valid sign-in request is accepted', is_array($req), $req);
+    $code = $oauth->issueCode($userId, $reg['client_id'], 'https://claude.ai/api/mcp/auth_callback', $challenge);
+    [$st, $bad] = $oauth->token(['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $reg['client_id'], 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'code_verifier' => $verifier . 'x']);
+    $check('a wrong PKCE verifier is refused and burns the code', $st === 400);
+    $code = $oauth->issueCode($userId, $reg['client_id'], 'https://claude.ai/api/mcp/auth_callback', $challenge);
+    [$st, $tok] = $oauth->token(['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $reg['client_id'], 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'code_verifier' => $verifier]);
+    $check('the code gives tokens', $st === 200 && $oauth->userForAccessToken($tok['access_token']) === $userId, $st);
+    [$st] = $oauth->token(['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $reg['client_id'], 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'code_verifier' => $verifier]);
+    $check('a code works only once', $st === 400);
+    [$st, $tok2] = $oauth->token(['grant_type' => 'refresh_token', 'refresh_token' => $tok['refresh_token'], 'client_id' => $reg['client_id']]);
+    $check('refresh rotates the tokens', $st === 200 && $oauth->userForAccessToken($tok['access_token']) === null && $oauth->userForAccessToken($tok2['access_token']) === $userId);
+    [$st] = $oauth->token(['grant_type' => 'refresh_token', 'refresh_token' => $tok['refresh_token'], 'client_id' => $reg['client_id']]);
+    $check('an old refresh token is refused', $st === 400);
+    $mcp = \ChickCRM\Mcp\McpServer::handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'get_research', 'arguments' => ['run_id' => $wrun['id']]]]);
+    $check('Claude can read a research run with its instructions', ($mcp['result']['isError'] ?? true) === false
+        && str_contains($mcp['result']['structuredContent']['instructions'] ?? '', 'submit_research'), $mcp['result']['content'][0]['text'] ?? $mcp);
+    $mcp = \ChickCRM\Mcp\McpServer::handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'submit_research', 'arguments' => ['run_id' => $wrun['id'], 'result' => [
+        'facts' => [['field' => 'business.services', 'value' => 'Web design', 'source_url' => 'https://chickservice.com/', 'evidence' => 'Web design', 'inferred' => false],
+            ['field' => 'social.facebook', 'value' => 'https://facebook.com/guess', 'inferred' => true]],
+    ]]]]);
+    $sub = $mcp['result']['structuredContent'] ?? [];
+    $check('results from Claude land in review, guesses are refused', ($mcp['result']['isError'] ?? true) === false && ($sub['facts_added'] ?? 0) === 1 && count($sub['skipped'] ?? []) >= 1, $sub);
+    $conns = $call('GET', '/me/connections')->get_data();
+    $check('the connection is listed', count($conns['connections']) >= 1 && $conns['mcp_url'] === \ChickCRM\Mcp\OAuth::resource());
+    $r = $call('DELETE', '/me/connections/' . $conns['connections'][0]['id']);
+    $check('disconnecting stops the token', $r->get_status() === 200 && $oauth->userForAccessToken($tok2['access_token']) === null);
+
     // Two-step login (the user's meta is also cleared explicitly below, in case an object cache outlives the rollback)
     if (!$had2fa) {
     $r = $call('POST', '/me/two-factor/setup');
