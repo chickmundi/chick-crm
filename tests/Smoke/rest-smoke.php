@@ -134,6 +134,56 @@ try {
     $check('project timeline records creation and done tasks', in_array('project_created', $projectKinds, true)
         && in_array('task_done', $projectKinds, true), $projectKinds);
 
+    // Research
+    $r = $call('POST', '/research/runs', ['business_name' => 'Smoke Research Co', 'location' => 'Montreal, QC']);
+    $run = $r->get_data();
+    $rc = $call('GET', '/clients/' . ($run['client_id'] ?? ''))->get_data();
+    $check('start research creates a client at "researching"', $r->get_status() === 201 && $run['status'] === 'identifying'
+        && ($rc['lifecycle_stage'] ?? '') === 'researching' && str_contains($run['prompt'], 'Smoke Research Co, Montreal, QC'), $run['status'] ?? $r->get_data());
+    $answer = wp_json_encode(['candidates' => [
+        ['name' => 'Smoke Research Co (Montreal)', 'website_url' => 'https://smoke-research.example', 'address' => '1 Rue A'],
+        ['name' => 'Smoke Research Co (Laval)', 'website_url' => 'https://smoke-laval.example'],
+    ]]);
+    $r = $call('POST', '/research/runs/' . $run['id'] . '/import', ['answer' => $answer]);
+    $check('several matches wait for a pick', $r->get_status() === 200 && $r->get_data()['candidates'] === 2 && $r->get_data()['run']['status'] === 'needs_pick', $r->get_data());
+    $cands = array_column($r->get_data()['run']['candidates'], null, 'name');
+    $r = $call('POST', '/research/runs/' . $run['id'] . '/pick', ['candidate_id' => $cands['Smoke Research Co (Montreal)']['id']]);
+    $check('pick the business', $r->get_data()['status'] === 'researching' && $r->get_data()['website_url'] === 'https://smoke-research.example', $r->get_data());
+    $answer = "```json\n" . wp_json_encode([
+        'facts' => [
+            ['field' => 'contact.phone', 'value' => '+1 514 555 0199', 'source_url' => 'https://smoke-research.example/contact', 'evidence' => 'Call +1 514 555 0199'],
+            ['field' => 'business.services', 'value' => 'Roofing', 'source_url' => 'https://directory.example/smoke', 'evidence' => 'Roofing experts'],
+            ['field' => 'business.audience', 'value' => 'Homeowners', 'inferred' => true],
+            ['field' => 'social.facebook', 'value' => 'https://facebook.com/smoke', 'inferred' => true],
+            ['field' => 'location.country', 'value' => 'ca', 'source_url' => 'https://smoke-research.example/contact', 'evidence' => 'Montreal, Canada'],
+        ],
+        'competitors' => [['name' => 'Rival Roofing', 'website_url' => 'https://rival.example']],
+    ]) . "\n```";
+    $r = $call('POST', '/research/runs/' . $run['id'] . '/import', ['answer' => $answer]);
+    $sum = $r->get_data();
+    $check('import facts, skip the guessed social profile', $sum['facts_added'] === 4 && $sum['competitors_added'] === 1 && count($sum['skipped']) === 1 && $sum['run']['status'] === 'review', $sum);
+    $again = $call('POST', '/research/runs/' . $run['id'] . '/import', ['answer' => $answer])->get_data();
+    $check('re-import does not duplicate', $again['facts_added'] === 0 && $again['duplicates'] === 4, $again);
+    $facts = array_column($call('GET', '/clients/' . $run['client_id'] . '/facts', ['status' => 'review'])->get_data(), null, 'field_key');
+    $check('confidence set by rules', $facts['contact.phone']['confidence'] === 'high' && $facts['business.services']['confidence'] === 'medium'
+        && $facts['business.audience']['status'] === 'ai_assumption' && $facts['business.audience']['confidence'] === 'low', array_map(static fn ($f) => [$f['confidence'], $f['status']], $facts));
+    $r = $call('POST', '/facts/accept', ['ids' => [$facts['contact.phone']['id'], $facts['location.country']['id']]]);
+    $rc = $call('GET', '/clients/' . $run['client_id'])->get_data();
+    $check('accepting facts fills the client record', $r->get_data()['accepted'] === 2 && $rc['phone'] === '+1 514 555 0199' && $rc['country'] === 'CA', [$r->get_data(), $rc['phone'], $rc['country']]);
+    $r = $call('POST', '/facts/' . $facts['business.services']['id'] . '/correct', ['value' => 'Roofing and siding']);
+    $check('a correction becomes a verified fact by the user', $r->get_data()['status'] === 'verified' && $r->get_data()['source_type'] === 'user', $r->get_data());
+    $r = $call('POST', '/facts/' . $facts['business.audience']['id'] . '/reject');
+    $check('reject an assumption', $r->get_data()['status'] === 'rejected');
+    $r = $call('POST', '/facts', ['subject_id' => $run['client_id'], 'field_key' => 'contact.phone', 'value' => '+1 514 555 0111']);
+    $verifiedPhones = array_filter($call('GET', '/clients/' . $run['client_id'] . '/facts', ['status' => 'verified'])->get_data(), static fn ($f) => $f['field_key'] === 'contact.phone');
+    $check('a newer accepted phone replaces the old one', $r->get_status() === 201 && count($verifiedPhones) === 1
+        && $call('GET', '/clients/' . $run['client_id'])->get_data()['phone'] === '+1 514 555 0111', count($verifiedPhones));
+    $comp = $call('GET', '/clients/' . $run['client_id'] . '/competitors')->get_data();
+    $r = $call('PATCH', '/competitors/' . $comp[0]['id'], ['status' => 'accepted']);
+    $check('keep a competitor', $r->get_data()['status'] === 'accepted');
+    $check('research run is complete-able', $call('PATCH', '/research/runs/' . $run['id'], ['status' => 'completed'])->get_data()['status'] === 'completed');
+    $check('closed research refuses imports', $call('POST', '/research/runs/' . $run['id'] . '/import', ['answer' => $answer])->get_status() === 422);
+
     // Two-step login (the user's meta is also cleared explicitly below, in case an object cache outlives the rollback)
     if (!$had2fa) {
     $r = $call('POST', '/me/two-factor/setup');
