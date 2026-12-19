@@ -31,6 +31,7 @@ export function Account({ forced, onChange }: { forced?: boolean; onChange?: () 
       {status.error && <p className="ccrm-error">{status.error}</p>}
       {status.data && <TwoFactorPanel status={status.data} onChange={refresh} />}
       {can('ccrm_settings_manage') && status.data && <SiteSecurityPanel myStatus={status.data} />}
+      <ClaudePanel />
       {can('ccrm_settings_manage') && <IntegrationsPanel />}
     </section>
   );
@@ -271,5 +272,57 @@ function KeyField({ service, status, onSaved }: { service: keyof Integrations; s
       {saved && <p className="ccrm-small" role="status">Saved.</p>}
       {error && <p className="ccrm-error">{error}</p>}
     </div>
+  );
+}
+
+interface Connections {
+  mcp_url: string;
+  connections: { id: string; client_name: string | null; created_at: string; last_used_at: string | null }[];
+}
+
+function when(utc: string | null): string {
+  return utc ? new Date(utc.replace(' ', 'T') + 'Z').toLocaleString() : 'never';
+}
+
+/** Connect Claude (claude.ai, Desktop, mobile or Claude Code) to the CRM through MCP, and disconnect it. */
+function ClaudePanel() {
+  const data = useLoad(() => get<Connections>('me/connections'), []);
+  const [copied, setCopied] = useState(false);
+
+  async function revoke(id: string) {
+    await send('DELETE', `me/connections/${id}`);
+    data.reload();
+  }
+
+  if (!data.data) return null;
+  const d = data.data;
+  return (
+    <Panel title="Connect Claude">
+      <p className="ccrm-small">Use your own Claude plan to research businesses in the CRM, at no extra cost.</p>
+      <ol className="ccrm-small ccrm-steps-list">
+        <li>In Claude, open Settings, then Connectors, and choose "Add custom connector".</li>
+        <li>
+          Name it "Chick CRM" and paste this address:{' '}
+          <code className="ccrm-code">{d.mcp_url}</code>{' '}
+          <button type="button" className="ccrm-link" onClick={() => { void navigator.clipboard?.writeText(d.mcp_url); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
+        </li>
+        <li>Click Connect, sign in to the CRM, and allow access.</li>
+        <li>In a chat, ask for example: "Research Boulangerie X in Trois-Rivières with Chick CRM".</li>
+      </ol>
+      <p className="ccrm-muted ccrm-small">Claude works as you, with your permissions. It can start research and send results, but every fact still waits for your review.</p>
+      <h3 className="ccrm-subhead">Connected apps</h3>
+      {d.connections.length === 0 && <p className="ccrm-muted ccrm-small">None yet.</p>}
+      <ul className="ccrm-list">
+        {d.connections.map((c) => (
+          <li key={c.id} className="ccrm-list__item">
+            <div>
+              <strong>{c.client_name ?? 'App'}</strong>
+              <div className="ccrm-muted ccrm-small">Connected {when(c.created_at)} · last used {when(c.last_used_at)}</div>
+            </div>
+            <div className="ccrm-list__actions"><button className="ccrm-link" onClick={() => void revoke(c.id)}>Disconnect</button></div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

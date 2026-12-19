@@ -7,9 +7,11 @@ namespace ChickCRM;
 use ChickCRM\Admin\AppPage;
 use ChickCRM\Auth\Roles;
 use ChickCRM\Database\Migrator;
+use ChickCRM\Mcp\Router as McpRouter;
 use ChickCRM\Rest\AccountController;
 use ChickCRM\Rest\ActivitiesController;
 use ChickCRM\Rest\ClientsController;
+use ChickCRM\Rest\ConnectionsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\ProjectsController;
@@ -47,6 +49,7 @@ final class Plugin
         (new LoginFlow())->register();
         add_filter('rest_pre_dispatch', [AccountController::class, 'gate'], 10, 3);
         (new AppPage())->register();
+        (new McpRouter())->register();
         (new Crawler())->register();
         (new PageSpeed())->register();
 
@@ -60,6 +63,7 @@ final class Plugin
             (new AccountController())->registerRoutes();
             (new ResearchController())->registerRoutes();
             (new WebsiteController())->registerRoutes();
+            (new ConnectionsController())->registerRoutes();
         });
     }
 

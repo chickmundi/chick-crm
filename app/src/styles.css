@@ -211,3 +211,5 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 .ccrm-speed__metrics dd { margin: 0; font-weight: 600; }
 .ccrm-form__row .ccrm-button { white-space: nowrap; }
 .ccrm-keyfield + .ccrm-keyfield { border-top: 1px solid var(--ccrm-border); margin-top: 1rem; }
+.ccrm-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f1f0ec; padding: 0.1rem 0.35rem; border-radius: 4px; overflow-wrap: anywhere; }
+.ccrm-steps-list { padding-left: 1.2rem; line-height: 1.7; }

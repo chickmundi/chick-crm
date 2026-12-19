@@ -8,6 +8,7 @@ use ChickCRM\Auth\Capabilities;
 use ChickCRM\Rest\AccountController;
 use ChickCRM\Rest\ActivitiesController;
 use ChickCRM\Rest\ClientsController;
+use ChickCRM\Rest\ConnectionsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\ProjectsController;
@@ -44,6 +45,7 @@ final class RoutePermissionsTest extends TestCase
         (new AccountController())->registerRoutes();
         (new ResearchController())->registerRoutes();
         (new WebsiteController())->registerRoutes();
+        (new ConnectionsController())->registerRoutes();
 
         foreach ($GLOBALS['ccrm_test_routes'] as $route) {
             if (str_starts_with($route['route'], '/me/')) {
@@ -69,7 +71,7 @@ final class RoutePermissionsTest extends TestCase
 
     public function testAccountSecurityIsOpenToEveryCrmUserOnly(): void
     {
-        self::assertCount(5, self::$selfService);
+        self::assertCount(7, self::$selfService); // two-step login (5) and connected apps (2)
         foreach (self::$selfService as $route) {
             $permission = $route['args']['permission_callback'];
             $GLOBALS['ccrm_test_caps'] = [Capabilities::ACCESS];
