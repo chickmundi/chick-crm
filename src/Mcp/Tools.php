@@ -9,6 +9,7 @@ use ChickCRM\Clients\ClientRepository;
 use ChickCRM\Core\NotFoundException;
 use ChickCRM\Core\Uuid;
 use ChickCRM\Core\ValidationException;
+use ChickCRM\Prompts\PromptService;
 use ChickCRM\Research\CompetitorRepository;
 use ChickCRM\Research\FactRepository;
 use ChickCRM\Research\ResearchService;
@@ -56,6 +57,13 @@ final class Tools
                 'title' => 'Read a research run',
                 'description' => 'One research run: steps, possible business matches, what the CRM found on the website (SEO checks, speed), facts so far, and the research instructions to follow before calling submit_research.',
                 'inputSchema' => ['type' => 'object', 'properties' => ['run_id' => $uuid], 'required' => ['run_id'], 'additionalProperties' => false],
+                'annotations' => ['readOnlyHint' => true],
+            ],
+            [
+                'name' => 'get_build_prompt',
+                'title' => 'Read the WordPress build prompt',
+                'description' => 'The newest WordPress build prompt for a client (final version first), built from verified facts only, with the sections that are out of date because facts changed since. Use it to build the client\'s website.',
+                'inputSchema' => ['type' => 'object', 'properties' => ['client_id' => $uuid], 'required' => ['client_id'], 'additionalProperties' => false],
                 'annotations' => ['readOnlyHint' => true],
             ],
             [
@@ -147,6 +155,19 @@ final class Tools
                         'facts' => self::factList($facts),
                         'instructions' => "Do the research below with your own web search. When done, call submit_research with run_id \"{$runId}\" and the JSON object as \"result\" (do not paste it in the chat).\n\n" . (string) $run['prompt'],
                         'note' => self::UNTRUSTED_NOTE,
+                    ]];
+                case 'get_build_prompt':
+                    self::need($can(Capabilities::CLIENTS_READ, Capabilities::PROJECTS_READ));
+                    $prompt = (new PromptService())->latestFor($id('client_id'));
+                    if ($prompt === null) {
+                        return [true, ['error' => 'No build prompt yet for this client. David makes one in the CRM (Prompt generator).']];
+                    }
+                    return [false, [
+                        'version' => $prompt['version'],
+                        'status' => $prompt['status'],
+                        'out_of_date_sections' => $prompt['stale'],
+                        'prompt' => $prompt['full_text'],
+                        'note' => 'Build only from this brief; leave [TO CONFIRM] placeholders where information is missing. ' . self::UNTRUSTED_NOTE,
                     ]];
                 case 'start_research':
                     self::need($can(Capabilities::RESEARCH_RUN, Capabilities::CLIENTS_WRITE));
