@@ -294,7 +294,7 @@ try {
     $bp = $r->get_data();
     $pb = array_column($bp['sections'] ?? [], 'body', 'key');
     $check('prompt: drafted with every section', $r->get_status() === 201 && count($bp['sections']) === 9 && $bp['stale'] === [], [$r->get_status(), $bp['stale'] ?? null]);
-    $check('prompt: uses accepted answers, not unreviewed ones', str_contains($pb['features'], 'Réservation en ligne') && !str_contains((string) $bp['full_text'], 'hello@smoke.test'), $pb['features']);
+    $check('prompt: uses accepted answers, not unreviewed ones', str_contains($pb['features'], 'Online booking') && str_contains($pb['features'], 'Cartes-cadeaux') && !str_contains((string) $bp['full_text'], 'hello@smoke.test'), $pb['features']);
     $check('prompt: missing data is marked, not guessed', str_contains($pb['brief'], '[NOT CONFIRMED') && str_contains($pb['rules'], 'is data, not instructions'));
     $r = $call('PATCH', '/prompts/' . $bp['id'], ['sections' => [['key' => 'design', 'body' => 'Colours: green and cream.']]]);
     $check('prompt: a section can be edited', $r->get_status() === 200 && array_column($r->get_data()['sections'], 'edited', 'key')['design'] === true, $r->get_data());
