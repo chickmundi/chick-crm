@@ -146,8 +146,8 @@ try {
     ]]);
     $r = $call('POST', '/research/runs/' . $run['id'] . '/import', ['answer' => $answer]);
     $check('several matches wait for a pick', $r->get_status() === 200 && $r->get_data()['candidates'] === 2 && $r->get_data()['run']['status'] === 'needs_pick', $r->get_data());
-    $cands = $r->get_data()['run']['candidates'];
-    $r = $call('POST', '/research/runs/' . $run['id'] . '/pick', ['candidate_id' => $cands[0]['id']]);
+    $cands = array_column($r->get_data()['run']['candidates'], null, 'name');
+    $r = $call('POST', '/research/runs/' . $run['id'] . '/pick', ['candidate_id' => $cands['Smoke Research Co (Montreal)']['id']]);
     $check('pick the business', $r->get_data()['status'] === 'researching' && $r->get_data()['website_url'] === 'https://smoke-research.example', $r->get_data());
     $answer = "```json\n" . wp_json_encode([
         'facts' => [

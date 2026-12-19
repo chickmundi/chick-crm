@@ -82,7 +82,7 @@ final class RunRepository extends Repository
         $started = $status === 'running' ? $now : null;
         $wpdb->query($wpdb->prepare(
             "INSERT INTO {$table} (id, run_id, step_key, status, attempts, message, started_at, finished_at, updated_at)
-             VALUES (%s, %s, %s, %s, %d, %s, %s, %s, %s)
+             VALUES (%s, %s, %s, %s, %d, NULLIF(%s, ''), NULLIF(%s, ''), NULLIF(%s, ''), %s)
              ON DUPLICATE KEY UPDATE status = VALUES(status), message = VALUES(message),
                attempts = attempts + VALUES(attempts), started_at = COALESCE(VALUES(started_at), started_at),
                finished_at = VALUES(finished_at), updated_at = VALUES(updated_at)",

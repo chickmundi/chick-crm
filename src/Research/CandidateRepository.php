@@ -30,7 +30,7 @@ final class CandidateRepository extends Repository
         global $wpdb;
 
         return $this->hydrateAll($wpdb->get_results($wpdb->prepare(
-            "SELECT * FROM {$this->table()} WHERE run_id = %s ORDER BY created_at ASC",
+            "SELECT * FROM {$this->table()} WHERE run_id = %s ORDER BY created_at ASC, id ASC",
             Uuid::toBytes($runId)
         ), ARRAY_A));
     }
