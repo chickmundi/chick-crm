@@ -11,7 +11,9 @@ use ChickCRM\Rest\ClientsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
 use ChickCRM\Rest\ProjectsController;
+use ChickCRM\Rest\ResearchController;
 use ChickCRM\Rest\TodayController;
+use ChickCRM\Rest\WebsiteController;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Support/wp-rest-stubs.php';
@@ -40,6 +42,8 @@ final class RoutePermissionsTest extends TestCase
         (new ProjectsController())->registerRoutes();
         (new TodayController())->registerRoutes();
         (new AccountController())->registerRoutes();
+        (new ResearchController())->registerRoutes();
+        (new WebsiteController())->registerRoutes();
 
         foreach ($GLOBALS['ccrm_test_routes'] as $route) {
             if (str_starts_with($route['route'], '/me/')) {

@@ -331,3 +331,48 @@ export function hostOf(url: string | null): string {
 export function safeHref(url: string | null): string | undefined {
   return url && /^https?:\/\//i.test(url) ? url : undefined;
 }
+
+export interface WebsiteFinding {
+  key: string;
+  level: 'good' | 'warning' | 'problem';
+  title: string;
+  detail: string;
+  pages: string[];
+}
+
+export interface SpeedAudit {
+  id: string;
+  url: string;
+  kind: 'mobile' | 'desktop';
+  performance: number | null;
+  accessibility: number | null;
+  seo: number | null;
+  best_practices: number | null;
+  metrics: Record<string, { title: string; display: string | null; score: number | null } | string> | null;
+  findings: { id: string; title: string; display: string | null; score: number }[] | null;
+  screenshot: string | null;
+  created_at: string;
+}
+
+export interface WebsiteOverview {
+  run_id: string;
+  website_url: string | null;
+  crawl: { step: ResearchStep; progress: { pages_read: number; max_pages: number; queued: number } | null };
+  checks: {
+    id: string;
+    url: string;
+    created_at: string;
+    metrics: { good: number; warning: number; problem: number; pages_read: number } | null;
+    findings: {
+      findings: WebsiteFinding[];
+      pages: { url: string; status: number; title: string | null }[];
+      platforms: string[];
+      generator: string | null;
+    } | null;
+  } | null;
+  speed_step: ResearchStep;
+  speed: { mobile: SpeedAudit | null; desktop: SpeedAudit | null };
+  speed_running: boolean;
+  pagespeed_configured: boolean;
+  pages: { id: string; url: string; title: string | null; http_status: number | null }[];
+}

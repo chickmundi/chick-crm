@@ -12,6 +12,7 @@ use ChickCRM\Core\Input;
 use ChickCRM\Core\NotFoundException;
 use ChickCRM\Core\Uuid;
 use ChickCRM\Core\ValidationException;
+use ChickCRM\Website\WebsiteService;
 
 /**
  * "New website project" research runs: start from a business name, pick the right business when
@@ -89,6 +90,7 @@ final class ResearchService
         if ($website !== null) {
             $this->runs->setStep($id, 'identify', 'done', 'Website given when the research started.');
             $this->runs->setStep($id, 'website', 'done', $website);
+            (new WebsiteService())->autoStart($id, $website);
         }
         $run = $this->runs->find($id) ?? [];
         AuditLog::record('create', 'ccrm_research_runs', $id, null, $run);
@@ -156,6 +158,7 @@ final class ResearchService
             $this->runs->update($id, ['website_url' => $official]);
             $this->runs->setStep($id, 'identify', 'done');
             $this->runs->setStep($id, 'website', 'done', $official);
+            (new WebsiteService())->autoStart($id, $official);
         }
         foreach ($parsed['facts'] as $fact) {
             if ($this->facts->record('client', $clientId, $fact, $id, $official)) {
@@ -239,6 +242,9 @@ final class ResearchService
         $this->runs->setStep($id, 'identify', 'done', $candidate !== null ? 'Picked: ' . $candidate['name'] : 'Website typed in.');
         if ($website !== null) {
             $this->runs->setStep($id, 'website', 'done', $website);
+            if ($website !== $run['website_url']) {
+                (new WebsiteService())->autoStart($id, $website);
+            }
             $client = $this->clients->find((string) $run['client_id']);
             if ($client !== null && empty($client['website_url'])) {
                 (new ClientService())->update((string) $client['id'], ['website_url' => $website]);
