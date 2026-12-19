@@ -95,7 +95,7 @@ export interface Deal {
 
 export interface Activity {
   id: string;
-  subject_type: 'client' | 'deal' | 'contact';
+  subject_type: 'client' | 'deal' | 'contact' | 'project';
   subject_id: string;
   kind: string;
   summary: string;
@@ -132,4 +132,100 @@ export function formatMoney(value: MoneyValue | null): string {
 export function formatDateTime(utc: string): string {
   const date = new Date(utc.replace(' ', 'T') + 'Z');
   return date.toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+export const PROJECT_STATUSES = ['active', 'on_hold', 'completed', 'cancelled'] as const;
+export const TASK_STATUSES = [
+  { key: 'todo', name: 'To do' },
+  { key: 'in_progress', name: 'In progress' },
+  { key: 'review', name: 'Review' },
+  { key: 'done', name: 'Done' },
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number]['key'];
+export const PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
+
+export interface WorkflowStage {
+  key: string;
+  name: string;
+}
+
+export interface ProjectType {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  template: { stages: WorkflowStage[]; tasks: { stage: string; title: string; offset_days: number }[] };
+}
+
+export interface Project {
+  id: string;
+  client_id: string;
+  client_name?: string | null;
+  deal_id: string | null;
+  type_id: string | null;
+  name: string;
+  status: (typeof PROJECT_STATUSES)[number];
+  stage_key: string | null;
+  stages: WorkflowStage[];
+  priority: (typeof PRIORITIES)[number];
+  manager_id: number | null;
+  start_date: string | null;
+  due_date: string | null;
+  budget: MoneyValue | null;
+  currency: string;
+  progress_pct: number;
+  next_action: string | null;
+  description: string | null;
+  tasks_total?: number;
+  tasks_done?: number;
+  tasks_overdue?: number;
+}
+
+export interface Task {
+  id: string;
+  project_id: string;
+  project_name?: string;
+  client_name?: string | null;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: (typeof PRIORITIES)[number];
+  stage_key: string | null;
+  assignee_id: number | null;
+  due_date: string | null;
+  estimate_min: number | null;
+  position: number;
+  completed_at: string | null;
+}
+
+export interface TeamMember {
+  id: number;
+  name: string;
+}
+
+export interface TodayData {
+  date: string;
+  overdue: Task[];
+  today: Task[];
+  week: Task[];
+  undated: Task[];
+  deals_closing: Deal[];
+  projects_due: Project[];
+}
+
+/** Local calendar date as YYYY-MM-DD (not UTC), so "today" is David's today. */
+export function localDate(d = new Date()): string {
+  const copy = new Date(d);
+  copy.setMinutes(copy.getMinutes() - copy.getTimezoneOffset());
+  return copy.toISOString().slice(0, 10);
+}
+
+export function formatDate(ymd: string | null): string {
+  if (!ymd) return '—';
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export function label(key: string): string {
+  return stageLabel(key);
 }

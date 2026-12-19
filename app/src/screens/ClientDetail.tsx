@@ -3,6 +3,7 @@ import { ApiError, get, send } from '../api';
 import { compact, Field, Panel, useLoad } from '../components';
 import { can } from '../config';
 import { navigate } from '../router';
+import { ProjectsPanel } from './Projects';
 import {
   Activity,
   Client,
@@ -66,7 +67,8 @@ export function ClientDetail({ id }: { id: string }) {
         <div className="ccrm-columns__main">
           <DealsPanel client={c} writable={writable} onChange={() => { client.reload(); refreshTimeline(); }} />
           <ContactsPanel clientId={id} writable={writable} onChange={refreshTimeline} />
-          <TimelinePanel clientId={id} writable={writable} tick={timelineTick} />
+          <ProjectsPanel client={c} onChange={() => { client.reload(); refreshTimeline(); }} />
+          <TimelinePanel subjectPath={`clients/${id}`} writable={writable} tick={timelineTick} />
         </div>
         <div className="ccrm-columns__side">
           <DetailsPanel client={c as unknown as Record<string, unknown>} writable={writable} onSaved={() => { client.reload(); refreshTimeline(); }} />
@@ -397,28 +399,28 @@ function NewContactForm({ clientId, onCancel, onCreated }: { clientId: string; o
 
 const KIND_LABELS: Record<string, string> = { note: 'Note', call: 'Call', meeting: 'Meeting' };
 
-function TimelinePanel({ clientId, writable, tick }: { clientId: string; writable: boolean; tick: number }) {
+export function TimelinePanel({ subjectPath, writable, tick }: { subjectPath: string; writable: boolean; tick: number }) {
   const [older, setOlder] = useState<Activity[]>([]);
   const [hasMore, setHasMore] = useState(true);
   const timeline = useLoad(async () => {
-    const items = await get<Activity[]>(`clients/${clientId}/timeline?limit=30`);
+    const items = await get<Activity[]>(`${subjectPath}/timeline?limit=30`);
     setOlder([]);
     setHasMore(items.length === 30);
     return items;
-  }, [clientId, tick]);
+  }, [subjectPath, tick]);
   const items = [...(timeline.data ?? []), ...older];
 
   async function loadOlder() {
     const last = items[items.length - 1];
     if (!last) return;
-    const more = await get<Activity[]>(`clients/${clientId}/timeline?limit=30&before=${encodeURIComponent(last.occurred_at)}`);
+    const more = await get<Activity[]>(`${subjectPath}/timeline?limit=30&before=${encodeURIComponent(last.occurred_at)}`);
     setOlder((o) => [...o, ...more]);
     setHasMore(more.length === 30);
   }
 
   return (
     <Panel title="Timeline">
-      {writable && <LogActivityForm clientId={clientId} onLogged={timeline.reload} />}
+      {writable && <LogActivityForm subjectPath={subjectPath} onLogged={timeline.reload} />}
       {timeline.error && <p className="ccrm-error">{timeline.error}</p>}
       {items.length === 0 && timeline.data && <p className="ccrm-muted">Nothing here yet.</p>}
       <ol className="ccrm-timeline">
@@ -427,7 +429,7 @@ function TimelinePanel({ clientId, writable, tick }: { clientId: string; writabl
             <div className="ccrm-timeline__meta">
               <span className="ccrm-badge">{KIND_LABELS[a.kind] ?? (a.source === 'system' ? 'Update' : a.kind)}</span>
               <time className="ccrm-muted">{formatDateTime(a.occurred_at)}</time>
-              {a.subject_type === 'deal' && <span className="ccrm-muted">· deal</span>}
+              {a.subject_type !== 'client' && !subjectPath.startsWith(a.subject_type) && <span className="ccrm-muted">· {a.subject_type}</span>}
             </div>
             <div>{a.summary}</div>
             {a.body && <p className="ccrm-timeline__body">{a.body}</p>}
@@ -445,7 +447,7 @@ function nowLocal(): string {
   return d.toISOString().slice(0, 16);
 }
 
-function LogActivityForm({ clientId, onLogged }: { clientId: string; onLogged: () => void }) {
+function LogActivityForm({ subjectPath, onLogged }: { subjectPath: string; onLogged: () => void }) {
   const [kind, setKind] = useState('note');
   const [summary, setSummary] = useState('');
   const [body, setBody] = useState('');
@@ -456,7 +458,7 @@ function LogActivityForm({ clientId, onLogged }: { clientId: string; onLogged: (
     e.preventDefault();
     setErrors({});
     try {
-      await send('POST', `clients/${clientId}/timeline`, {
+      await send('POST', `${subjectPath}/timeline`, {
         kind,
         summary,
         body,

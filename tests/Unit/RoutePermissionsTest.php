@@ -9,6 +9,8 @@ use ChickCRM\Rest\ActivitiesController;
 use ChickCRM\Rest\ClientsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
+use ChickCRM\Rest\ProjectsController;
+use ChickCRM\Rest\TodayController;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Support/wp-rest-stubs.php';
@@ -18,6 +20,9 @@ require_once __DIR__ . '/../Support/wp-rest-stubs.php';
  */
 final class RoutePermissionsTest extends TestCase
 {
+    /** Routes any CRM user may read: they only return what the user's other capabilities allow. */
+    private const ACCESS_ONLY = ['/today', '/team'];
+
     /** @var list<array{route: string, methods: string, permission: callable}> */
     private static array $endpoints = [];
 
@@ -28,6 +33,8 @@ final class RoutePermissionsTest extends TestCase
         (new ContactsController())->registerRoutes();
         (new DealsController())->registerRoutes();
         (new ActivitiesController())->registerRoutes();
+        (new ProjectsController())->registerRoutes();
+        (new TodayController())->registerRoutes();
 
         foreach ($GLOBALS['ccrm_test_routes'] as $route) {
             $handlers = isset($route['args']['methods']) ? [$route['args']] : $route['args'];
@@ -64,6 +71,10 @@ final class RoutePermissionsTest extends TestCase
         foreach ([[], [Capabilities::ACCESS], ['read', 'edit_posts']] as $caps) {
             $GLOBALS['ccrm_test_caps'] = $caps;
             foreach (self::$endpoints as $endpoint) {
+                if ($caps === [Capabilities::ACCESS] && in_array($endpoint['route'], self::ACCESS_ONLY, true)) {
+                    self::assertTrue(($endpoint['permission'])(), $endpoint['route']);
+                    continue;
+                }
                 self::assertFalse(
                     ($endpoint['permission'])(),
                     sprintf('%s %s allowed with [%s]', $endpoint['methods'], $endpoint['route'], implode(', ', $caps))
@@ -97,6 +108,18 @@ final class RoutePermissionsTest extends TestCase
         }
     }
 
+    public function testMembersCanWorkOnProjectsButNotEditClients(): void
+    {
+        $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_member'][1];
+        foreach (self::$endpoints as $endpoint) {
+            if ($endpoint['methods'] === 'GET' || $endpoint['methods'] === 'DELETE') {
+                continue;
+            }
+            $isProjectWork = str_starts_with($endpoint['route'], '/projects') || str_starts_with($endpoint['route'], '/tasks');
+            self::assertSame($isProjectWork, ($endpoint['permission'])(), $endpoint['methods'] . ' ' . $endpoint['route']);
+        }
+    }
+
     public function testAccountantCannotChangeClientRecords(): void
     {
         $GLOBALS['ccrm_test_caps'] = Capabilities::roles()['ccrm_accountant'][1];
@@ -113,7 +136,9 @@ final class RoutePermissionsTest extends TestCase
             $GLOBALS['ccrm_test_caps'] = $caps;
             $canDelete = in_array(Capabilities::CLIENTS_DELETE, $caps, true);
             foreach (self::$endpoints as $endpoint) {
-                if ($endpoint['methods'] === 'DELETE' && !str_contains($endpoint['route'], '/contacts/(?P<contact_id>')) {
+                // Unlinking a contact and archiving a task are routine edits, not deletions of records.
+                if ($endpoint['methods'] === 'DELETE' && !str_contains($endpoint['route'], '/contacts/(?P<contact_id>')
+                    && !str_starts_with($endpoint['route'], '/tasks/')) {
                     self::assertSame($canDelete, ($endpoint['permission'])(), $slug . ' DELETE ' . $endpoint['route']);
                 }
             }

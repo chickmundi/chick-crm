@@ -19,7 +19,7 @@ final class ActivitiesController
 {
     use RestHelpers;
 
-    private const SUBJECTS = ['clients' => 'client', 'deals' => 'deal', 'contacts' => 'contact'];
+    private const SUBJECTS = ['clients' => 'client', 'deals' => 'deal', 'contacts' => 'contact', 'projects' => 'project'];
 
     public function __construct(
         private readonly ActivityService $service = new ActivityService()
@@ -29,11 +29,13 @@ final class ActivitiesController
     public function registerRoutes(): void
     {
         foreach (self::SUBJECTS as $collection => $type) {
+            $read = $type === 'project' ? Capabilities::PROJECTS_READ : Capabilities::CLIENTS_READ;
+            $write = $type === 'project' ? Capabilities::PROJECTS_WRITE : Capabilities::CLIENTS_WRITE;
             register_rest_route(ClientsController::NAMESPACE, '/' . $collection . '/(?P<id>[0-9a-fA-F-]{36})/timeline', [
                 [
                     'methods' => WP_REST_Server::READABLE,
                     'callback' => fn (WP_REST_Request $r): WP_REST_Response|WP_Error => $this->index($type, $r),
-                    'permission_callback' => self::can(Capabilities::CLIENTS_READ),
+                    'permission_callback' => self::can($read),
                     'args' => [
                         'limit' => ['type' => 'integer', 'default' => 50, 'minimum' => 1, 'maximum' => 200],
                         'before' => ['type' => 'string', 'default' => ''],
@@ -42,7 +44,7 @@ final class ActivitiesController
                 [
                     'methods' => WP_REST_Server::CREATABLE,
                     'callback' => fn (WP_REST_Request $r): WP_REST_Response|WP_Error => $this->create($type, $r),
-                    'permission_callback' => self::can(Capabilities::CLIENTS_WRITE),
+                    'permission_callback' => self::can($write),
                 ],
             ]);
         }

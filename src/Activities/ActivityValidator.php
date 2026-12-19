@@ -14,7 +14,7 @@ use ChickCRM\Core\Input;
 final class ActivityValidator
 {
     public const MANUAL_KINDS = ['note', 'call', 'meeting'];
-    public const SUBJECT_TYPES = ['client', 'deal', 'contact'];
+    public const SUBJECT_TYPES = ['client', 'deal', 'contact', 'project'];
 
     /**
      * @param array<string, mixed> $input
