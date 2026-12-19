@@ -415,3 +415,25 @@ export interface Report extends ReportSummary {
   print_url: string;
   share_url?: string;
 }
+
+export interface DiscoveryQuestion {
+  key: string;
+  kind: string;
+  label: string;
+  help: string;
+  options: string[];
+  suggestion: string | null;
+}
+
+export interface DiscoveryForm {
+  id: string;
+  client_id: string;
+  language: 'en' | 'fr';
+  status: 'open' | 'submitted' | 'closed' | 'expired';
+  expires_at: string;
+  answered_count: number;
+  question_count: number;
+  submitted_at: string | null;
+  created_at: string;
+  url?: string;
+}

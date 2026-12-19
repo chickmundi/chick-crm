@@ -11,7 +11,7 @@ namespace ChickCRM\Research;
  */
 final class FactFields
 {
-    /** @var array<string, array{label: string, group: string, kind: string, multi: bool, client?: string, platform?: list<string>}> */
+    /** @var array<string, array{label: string, group: string, kind: string, multi: bool, client?: string, platform?: list<string>, private?: bool}> */
     private const FIELDS = [
         'business.name' => ['label' => 'Business name', 'group' => 'identity', 'kind' => 'text', 'multi' => false],
         'business.legal_name' => ['label' => 'Legal name', 'group' => 'identity', 'kind' => 'text', 'multi' => false, 'client' => 'legal_name'],
@@ -47,6 +47,19 @@ final class FactFields
         'social.x' => ['label' => 'X (Twitter)', 'group' => 'social', 'kind' => 'social', 'multi' => false, 'platform' => ['x.com', 'twitter.com']],
         'social.pinterest' => ['label' => 'Pinterest', 'group' => 'social', 'kind' => 'social', 'multi' => false, 'platform' => ['pinterest.com', 'pinterest.ca']],
         'social.google_business' => ['label' => 'Google Business Profile', 'group' => 'social', 'kind' => 'social', 'multi' => false, 'platform' => ['google.com', 'g.page', 'goo.gl', 'maps.app.goo.gl']],
+        // The project itself: only the client can say, so web research never records these.
+        'project.goals' => ['label' => 'Goals for the new website', 'group' => 'project', 'kind' => 'longtext', 'multi' => false, 'private' => true],
+        'project.pages' => ['label' => 'Page wanted', 'group' => 'project', 'kind' => 'text', 'multi' => true, 'private' => true],
+        'project.features' => ['label' => 'Feature wanted', 'group' => 'project', 'kind' => 'text', 'multi' => true, 'private' => true],
+        'project.languages' => ['label' => 'Website languages', 'group' => 'project', 'kind' => 'text', 'multi' => false, 'private' => true],
+        'project.inspiration' => ['label' => 'Website they like', 'group' => 'project', 'kind' => 'url', 'multi' => true, 'private' => true],
+        'project.content' => ['label' => 'Texts and photos', 'group' => 'project', 'kind' => 'text', 'multi' => false, 'private' => true],
+        'project.domain' => ['label' => 'Domain name', 'group' => 'project', 'kind' => 'text', 'multi' => false, 'private' => true],
+        'project.hosting' => ['label' => 'Current hosting provider', 'group' => 'project', 'kind' => 'text', 'multi' => false, 'private' => true],
+        'project.budget' => ['label' => 'Budget range', 'group' => 'project', 'kind' => 'text', 'multi' => false, 'private' => true],
+        'project.deadline' => ['label' => 'Ideal launch date', 'group' => 'project', 'kind' => 'text', 'multi' => false, 'private' => true],
+        'project.decision_maker' => ['label' => 'Who approves the website', 'group' => 'project', 'kind' => 'text', 'multi' => false, 'private' => true],
+        'project.notes' => ['label' => 'Anything else from the client', 'group' => 'project', 'kind' => 'longtext', 'multi' => false, 'private' => true],
     ];
 
     public const GROUPS = [
@@ -57,6 +70,7 @@ final class FactFields
         'brand' => 'Brand',
         'reputation' => 'Reputation',
         'social' => 'Social profiles',
+        'project' => 'Website project',
     ];
 
     public static function exists(string $key): bool
@@ -64,13 +78,19 @@ final class FactFields
         return isset(self::FIELDS[$key]);
     }
 
-    /** @return array{label: string, group: string, kind: string, multi: bool, client?: string, platform?: list<string>}|null */
+    /** Whether web research may record this field (project details come only from the client). */
+    public static function researchable(string $key): bool
+    {
+        return isset(self::FIELDS[$key]) && empty(self::FIELDS[$key]['private']);
+    }
+
+    /** @return array{label: string, group: string, kind: string, multi: bool, client?: string, platform?: list<string>, private?: bool}|null */
     public static function get(string $key): ?array
     {
         return self::FIELDS[$key] ?? null;
     }
 
-    /** @return array<string, array{label: string, group: string, kind: string, multi: bool, client?: string, platform?: list<string>}> */
+    /** @return array<string, array{label: string, group: string, kind: string, multi: bool, client?: string, platform?: list<string>, private?: bool}> */
     public static function all(): array
     {
         return self::FIELDS;

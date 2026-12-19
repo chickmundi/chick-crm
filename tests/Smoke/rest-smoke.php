@@ -255,6 +255,39 @@ try {
     $check('report: copy makes draft version 2', $r->get_status() === 201 && $r->get_data()['version'] === 2 && $r->get_data()['status'] === 'draft', $r->get_data());
     $check('report: list shows both versions', count($call('GET', '/clients/' . $rc['id'] . '/reports')->get_data()) === 2);
 
+    // Discovery wizard: open questions, private link, client answers into the review queue.
+    $dc = $call('POST', '/clients', ['display_name' => 'Smoke Test Inc', 'default_currency' => 'CAD', 'phone' => '+1 819 555 0100'])->get_data();
+    $ov = $call('GET', '/clients/' . $dc['id'] . '/discovery')->get_data();
+    $keys = array_column($ov['questions'] ?? [], 'key');
+    $check('discovery: asks open questions, not what the record has', in_array('contact.email', $keys, true) && !in_array('contact.phone', $keys, true) && in_array('project.goals', $keys, true), $keys);
+    $r = $call('POST', '/clients/' . $dc['id'] . '/discovery', ['language' => 'fr', 'keys' => ['contact.email', 'business.services', 'social', 'project.features']]);
+    $durl = (string) ($r->get_data()['url'] ?? '');
+    $dtoken = substr($durl, strrpos($durl, '/') + 1);
+    $check('discovery: link made with the chosen questions', $r->get_status() === 201 && $r->get_data()['question_count'] === 4 && strlen($dtoken) === 48
+        && !str_contains((string) wp_json_encode($call('GET', '/clients/' . $dc['id'] . '/discovery')->get_data()), $dtoken), $r->get_data());
+    $ds = new \ChickCRM\Discovery\DiscoveryService();
+    $form = $ds->forToken($dtoken);
+    $html = \ChickCRM\Discovery\FormPage::render($form, 'Smoke Test Inc', null, []);
+    $check('discovery: client form renders the 4 questions', substr_count($html, 'class="q"') === 4 && str_contains($html, 'Courriel de l’entreprise'));
+    try {
+        $ds->submit($form, ['q' => ['contact.email' => 'nope']]);
+        $check('discovery: a bad answer is refused', false);
+    } catch (\ChickCRM\Core\ValidationException $e) {
+        $check('discovery: a bad answer is refused', isset($e->errors['contact.email']), $e->errors);
+    }
+    $saved = $ds->submit($form, ['q' => ['contact.email' => 'Hello@Smoke.test', 'business.services' => "Bread\nCakes", 'social' => 'instagram.com/smoketest',
+        'project.features' => ['Réservation en ligne']], 'other' => ['project.features' => 'Cartes-cadeaux']]);
+    $pending = (new \ChickCRM\Research\FactRepository())->forSubject('client', $dc['id'], ['unverified']);
+    $wizard = array_filter($pending, static fn (array $f): bool => $f['source_type'] === 'wizard');
+    $check('discovery: answers wait for review as client facts', $saved === 6 && count($wizard) === 6
+        && in_array('hello@smoke.test', array_column($wizard, 'value'), true) && in_array('https://instagram.com/smoketest', array_column($wizard, 'value'), true), [$saved, array_column($pending, 'value')]);
+    $check('discovery: client record untouched until accepted', empty($call('GET', '/clients/' . $dc['id'])->get_data()['email'] ?? null));
+    $check('discovery: the link cannot be used twice', !\ChickCRM\Discovery\DiscoveryService::isOpen($ds->forToken($dtoken)));
+    $r = $call('POST', '/clients/' . $dc['id'] . '/discovery', ['language' => 'en']);
+    $second = $r->get_data();
+    $call('POST', '/discovery/' . $second['id'] . '/close');
+    $check('discovery: a link can be turned off', !\ChickCRM\Discovery\DiscoveryService::isOpen($ds->forToken(substr((string) $second['url'], -48))));
+
     // Claude connection (OAuth + MCP), run in-process.
     $oauth = new \ChickCRM\Mcp\OAuth();
     [$st, $reg] = $oauth->register(['client_name' => 'Smoke Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);

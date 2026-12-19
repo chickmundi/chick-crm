@@ -22,6 +22,9 @@ final class ResearchPrompt
         $website = (string) ($run['website_url'] ?? ($chosenCandidate['website_url'] ?? ''));
         $fields = [];
         foreach (FactFields::all() as $key => $field) {
+            if (!FactFields::researchable($key)) {
+                continue;
+            }
             $fields[] = sprintf('- %s: %s%s', $key, $field['label'], $field['multi'] ? ' (one fact per item)' : '');
         }
 

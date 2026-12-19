@@ -9,12 +9,14 @@ use ChickCRM\Auth\Roles;
 use ChickCRM\Database\Migrator;
 use ChickCRM\Mcp\Router as McpRouter;
 use ChickCRM\Reports\ReportPage;
+use ChickCRM\Discovery\FormPage as DiscoveryFormPage;
 use ChickCRM\Rest\AccountController;
 use ChickCRM\Rest\ActivitiesController;
 use ChickCRM\Rest\ClientsController;
 use ChickCRM\Rest\ConnectionsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
+use ChickCRM\Rest\DiscoveryController;
 use ChickCRM\Rest\ProjectsController;
 use ChickCRM\Rest\ReportsController;
 use ChickCRM\Rest\ResearchController;
@@ -53,6 +55,7 @@ final class Plugin
         (new AppPage())->register();
         (new McpRouter())->register();
         (new ReportPage())->register();
+        (new DiscoveryFormPage())->register();
         (new Crawler())->register();
         (new PageSpeed())->register();
 
@@ -68,6 +71,7 @@ final class Plugin
             (new WebsiteController())->registerRoutes();
             (new ConnectionsController())->registerRoutes();
             (new ReportsController())->registerRoutes();
+            (new DiscoveryController())->registerRoutes();
         });
     }
 

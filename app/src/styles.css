@@ -224,3 +224,8 @@ h2 { font-size: 1.1rem; margin: 0 0 1rem; }
 .ccrm-report__sources li { margin-bottom: 0.25rem; overflow-wrap: anywhere; }
 .ccrm-screen__header:has(.ccrm-report__title) { flex-wrap: wrap; }
 .ccrm-screen__header:has(.ccrm-report__title) > div:first-child { flex: 1 1 100%; }
+
+/* Discovery wizard (agency side) */
+.ccrm-discovery__list { list-style: none; margin: 0.75rem 0; padding: 0; columns: 2 18rem; }
+.ccrm-discovery__list li { break-inside: avoid; padding: 0.2rem 0; }
+.ccrm-card__header { flex-wrap: wrap; gap: 0.5rem; }

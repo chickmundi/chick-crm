@@ -11,6 +11,7 @@ use ChickCRM\Rest\ClientsController;
 use ChickCRM\Rest\ConnectionsController;
 use ChickCRM\Rest\ContactsController;
 use ChickCRM\Rest\DealsController;
+use ChickCRM\Rest\DiscoveryController;
 use ChickCRM\Rest\ProjectsController;
 use ChickCRM\Rest\ReportsController;
 use ChickCRM\Rest\ResearchController;
@@ -48,6 +49,7 @@ final class RoutePermissionsTest extends TestCase
         (new WebsiteController())->registerRoutes();
         (new ConnectionsController())->registerRoutes();
         (new ReportsController())->registerRoutes();
+        (new DiscoveryController())->registerRoutes();
 
         foreach ($GLOBALS['ccrm_test_routes'] as $route) {
             if (str_starts_with($route['route'], '/me/')) {
